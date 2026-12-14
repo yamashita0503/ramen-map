@@ -333,8 +333,17 @@ $('#goF').onsubmit = async e => {
 };
 
 /* ---------- 位置とお店さがし ---------- */
-function here() { return new Promise((ok, ng) => { if (!navigator.geolocation) return ng({code: 9}); navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), ng, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000}); }); }
-const geoErr = e => e && e.code === 1 ? '位置情報が許可されていません。ブラウザの設定で、このサイトに位置情報を許可してください。' : '今いる場所が分かりませんでした。屋外か窓の近くで試してください。';
+/* お店の中はGPSが届きにくいので、正確な場所が取れなければ、Wi-Fiや電波からの場所で取り直す */
+function here() {
+ if (!navigator.geolocation) return Promise.reject({code: 9});
+ const get = o => new Promise((ok, ng) => navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), ng, o));
+ return get({enableHighAccuracy: true, timeout: 10000, maximumAge: 120000}).catch(e => e && e.code === 1 ? Promise.reject(e) : get({enableHighAccuracy: false, timeout: 12000, maximumAge: 300000}));
+}
+/* 位置情報がもう許可されていれば、カメラを開いた時点で場所を調べ始めておく（撮り終わるころには分かっている） */
+function warmLoc() { try { navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(() => {}, () => {}, {enableHighAccuracy: true, timeout: 30000, maximumAge: 0}); }, () => {}); } catch (e) {} }
+const geoErr = e => e && e.code === 1
+ ? '位置情報が許可されていません。' + (/iPhone|iPad/.test(navigator.userAgent) ? '設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、「Safariのサイト」（Chromeなら「Chrome」）を「使用中のみ」にしてください。' : 'アドレスバーの左のマークを押して、このサイトの位置情報を「許可」にしてください。スマホの位置情報もオンにしてください。') + 'それまでは「地図で選ぶ」で場所を決められます。'
+ : '今いる場所が分かりませんでした。もう一度「今いる場所で探す」を押すか、「地図で選ぶ」で場所を決めてください。';
 /* 公開の Overpass サーバーは日によって混んだり止まったりするので、順番に試して最初に答えたものを使う */
 const OVP = ['https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 function firstOk(fns, gap) {
@@ -377,9 +386,9 @@ async function osmNear(ll, rad = 350, lim = 8) {
 
 /* ---------- 写真から記録 ---------- */
 /* 「一杯を撮る」はカメラを開く。前に撮った写真は「写真から」で選ぶ */
-$('#shoot').onclick = () => { $('#cam').value = ''; $('#cam').click(); };
+$('#shoot').onclick = () => { warmLoc(); $('#cam').value = ''; $('#cam').click(); };
 $('#pickPh').onclick = () => { $('#file').value = ''; $('#file').click(); };
-$('#cam').onchange = () => { const f = $('#cam').files[0]; if (f) openNew(f); };
+$('#cam').onchange = () => { const f = $('#cam').files[0]; if (f) openNew(f, true); };
 $('#file').onchange = () => { const f = $('#file').files[0]; if (f) openNew(f); };
 function loadImg(src) { return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = src; }); }
 function cut(im, max, sq) { const w = im.naturalWidth, h = im.naturalHeight; let sx = 0, sy = 0, sw = w, sh = h; if (sq) { const m = Math.min(w, h); sx = (w - m) / 2; sy = (h - m) / 2; sw = sh = m; } const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k)); c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }
@@ -396,10 +405,11 @@ function tiff(v, t) {
  return out;
 }
 function st(t, busy) { const p = $('#rSt'); p.textContent = t || ''; p.classList.toggle('busy', !!busy); }
-async function openNew(f) {
+async function openNew(f, cam) {
  let im, url = URL.createObjectURL(f); try { im = await loadImg(url); } catch (e) { URL.revokeObjectURL(url); toast('この写真は読み込めませんでした。JPEGかPNGの写真で試してください。'); return; }
  let ex = {}; try { ex = exif(await f.arrayBuffer()); } catch (e) {}
- const now = Date.now(), fresh = ex.time ? Math.abs(now - ex.time) < 20 * 60e3 : now - (f.lastModified || 0) < 5 * 60e3;
+ /* カメラで撮った写真は、いまその場で撮ったもの */
+ const now = Date.now(), fresh = !!cam || (ex.time ? Math.abs(now - ex.time) < 20 * 60e3 : now - (f.lastModified || 0) < 5 * 60e3);
  rec = {id: null, ts: null, img: cut(im, 320, true).toDataURL('image/jpeg', .72), style: '', here: null, cand: null, cands: null, map: null, fresh, touched: new Set(), oldSid: null, mode: cfg().mode, parts: {}, v: 0, vd: null, pr: 0, wt: 0, pend: 0};
  URL.revokeObjectURL(url);
  if (num(ex.lat)) rec.here = {lat: ex.lat, lng: ex.lng, acc: 30, src: 'photo'};
@@ -408,7 +418,7 @@ async function openNew(f) {
  const tk = rec;
  Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
  if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await here(); if (rec !== tk) return; tk.here = {...h, src: 'live'}; } catch (e) { if (rec !== tk) return; st(geoErr(e)); locUI(); return; } }
- if (tk.here) findNear(tk); else st('写真に位置情報がありません。お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。');
+ if (tk.here) findNear(tk); else st('この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。');
 }
 async function findNear(tk) {
  if (rec !== tk || !tk.here) return; locUI(); st('近くのラーメン店を探しています', true);

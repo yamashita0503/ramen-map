@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ラーメン地図</title>
+<meta name="description" content="ラーメンを撮るだけで、近くのお店が自動で入るラーメン記録アプリ。自分で決めた項目で採点して、系統別・項目別のランキングと制覇マップを作れます。">
+<meta name="theme-color" content="#c8161d">
+<meta property="og:title" content="ラーメン地図">
+<meta property="og:description" content="撮るだけで記録。自分の採点で作るラーメンランキングと制覇マップ。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://yamashita0503.github.io/ramen-map/icons/og.png">
+<meta property="og:url" content="https://yamashita0503.github.io/ramen-map/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ラーメン地図">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css?v=2">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+<script src="app.js?v=2" defer></script>
+</head>
+<body>
+<header class="head">
+ <div class="hin"><h1>ラーメン地図</h1></div>
+ <nav id="nav" aria-label="画面"><button type="button" data-v="map">地図</button><button type="button" data-v="ranking">ランキング</button><button type="button" data-v="stats">制覇</button></nav>
+</header>
+<main>
+ <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、自分の記録に切り替わります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
+ <p id="first" class="bar" hidden>記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。<button id="firstOk" class="lk" type="button">わかった</button></p>
+
+ <section id="v-map">
+  <div class="flt">
+   <input id="q" type="search" placeholder="店名・品名・地名で探す" autocomplete="off" aria-label="店名・品名・地名で探す">
+   <div class="chips" id="chips" role="group" aria-label="味の系統で絞り込む"></div>
+  </div>
+  <div id="mapbox" class="lo">
+   <div id="map"></div>
+   <div id="cross" hidden></div>
+   <p id="mapmsg">地図を読み込んでいます…</p>
+   <button id="ovbar" type="button" hidden></button>
+   <div class="mapctl"><button id="zin" type="button" aria-label="拡大">+</button><button id="zout" type="button" aria-label="縮小">−</button><button id="loc" type="button" aria-label="今いる場所へ移動">現在地</button><button id="fit" type="button">全体</button></div>
+   <div id="card" hidden></div>
+   <div id="pickbar" hidden>
+    <p>赤い十字をお店の場所に合わせてください。駅名や地名でも移動できます。</p>
+    <form id="goF"><input id="goQ" placeholder="例: 荻窪駅" autocomplete="off" aria-label="駅名・地名"><button class="btn">移動</button></form>
+    <div class="row"><span class="sp"></span><button id="pickNo" type="button" class="btn">やめる</button><button id="pickOk" type="button" class="btn pri">ここに決める</button></div>
+   </div>
+  </div>
+  <div class="side">
+   <h2 id="cnt"></h2>
+   <ul id="list" class="lst"></ul>
+  </div>
+ </section>
+
+ <section id="v-ranking" hidden>
+  <h2 class="big" id="rkH">わたしのラーメンランキング</h2>
+  <div class="chips" id="rchips" role="group" aria-label="系統を選ぶ"></div>
+  <div class="chips" id="rkBy" role="group" aria-label="並べ方"></div>
+  <button type="button" id="rkCfg" class="lk rkc">採点の項目と重みを変える</button>
+  <ol id="rank" class="lst rk"></ol>
+  <div class="share">
+   <h3>共有する</h3>
+   <label>タイトル<input id="rkT" maxlength="40"></label>
+   <div class="row"><button id="imgRk" type="button" class="btn pri">画像で共有</button><button id="linkRk" type="button" class="btn">リンクで共有</button><button id="copyRk" type="button" class="btn">文章でコピー</button></div>
+   <p class="mut">リンクを開いた人は、あなたのランキングを地図の上で見られます。</p>
+  </div>
+  <div id="gotBox" hidden>
+   <h2>保存した、ほかの人のランキング</h2>
+   <ul id="got" class="lst"></ul>
+  </div>
+ </section>
+
+ <section id="v-stats" hidden>
+  <h2 class="big">ラーメン制覇</h2>
+  <div id="stats" class="stats"></div>
+  <div class="sh"><h2>制覇マップ</h2><div class="seg" id="smZ" role="group" aria-label="地図の範囲"><button type="button" data-z="me">行ったところ</button><button type="button" data-z="jp">全国</button></div></div>
+  <div id="smap"></div>
+  <div class="row"><button id="imgMap" type="button" class="btn pri">制覇マップを画像で共有</button></div>
+  <h2>行った都道府県</h2>
+  <p id="prefs" class="mut"></p>
+  <div class="share">
+   <h3>記録のバックアップ</h3>
+   <p class="mut">記録はこの端末のブラウザの中だけにあります。機種変更やブラウザのデータ削除で消えるので、ときどき書き出して保存してください。</p>
+   <div class="row"><button id="exp" type="button" class="btn">書き出す</button><button id="imp" type="button" class="btn">読み込む</button></div>
+   <input id="impF" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="mut foot"><a href="privacy.html">データと位置情報の扱い</a></p>
+ </section>
+
+ <section id="v-view" hidden>
+  <p class="mut">送られてきたランキング</p>
+  <h2 class="big" id="vwT"></h2>
+  <div class="row"><button id="vwMap" type="button" class="btn pri">地図で見る</button><button id="vwSave" type="button" class="btn">保存しておく</button></div>
+  <ol id="vwList" class="lst rk"></ol>
+  <div class="share">
+   <h3>自分のランキングも作れます</h3>
+   <p class="mut">ラーメンを撮ると、近くのお店が自動で入ります。採点の項目も自分で決められます。</p>
+   <button id="vwGo" type="button" class="btn pri">一杯目を記録する</button>
+  </div>
+ </section>
+</main>
+
+<button id="shoot" type="button"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#161412"/><circle cx="50" cy="50" r="45.5" fill="none" stroke="#c8161d" stroke-width="3" stroke-dasharray="5 3"/><circle cx="50" cy="50" r="40" fill="#9c5a22"/><circle cx="36" cy="40" r="13" fill="#b9805c"/><circle cx="36" cy="40" r="8" fill="#d8a27e"/><ellipse cx="64" cy="38" rx="10" ry="8" fill="#f7f2e6"/><circle cx="64" cy="38" r="5" fill="#ee9b1e"/><g fill="#79b34f"><circle cx="46" cy="64" r="3"/><circle cx="53" cy="68" r="3"/><circle cx="58" cy="61" r="3"/><circle cx="41" cy="58" r="3"/></g></svg>一杯を撮る</button>
+<input id="file" type="file" accept="image/*" hidden>
+<div id="toast" role="status" hidden><span id="tMsg"></span><button id="tUndo" type="button" hidden>元に戻す</button></div>
+
+<dialog id="dRec"><form id="fRec">
+ <div class="dh"><h3 id="rT">一杯を記録</h3><button type="button" class="x" id="rX" aria-label="閉じる">×</button></div>
+ <div class="ph"><div id="rPh"></div><p id="rSt" aria-live="polite"></p></div>
+ <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" required placeholder="店名"><div id="rCand" class="chips wrap"></div></div>
+ <datalist id="shopDl"></datalist>
+ <label class="f">品名<input id="rDish" autocomplete="off" maxlength="60" placeholder="例: 特製醤油らーめん"></label>
+ <div class="f"><span>系統 <small id="rGuess" class="hint"></small></span><div class="chips wrap" id="rSty"></div></div>
+ <div class="f"><div class="sh"><span>自分の点数 <b id="rScV" class="sc">80</b>点</span><div class="seg" id="rMode" role="group" aria-label="点数のつけ方"><button type="button" data-m="items">項目ごと</button><button type="button" data-m="simple">ざっくり</button></div></div>
+  <div id="rItems"></div>
+  <input id="rSc" type="range" min="1" max="100" value="80" aria-label="点数">
+  <button type="button" id="rCfg" class="lk">採点の項目と重みを変える</button></div>
+ <div class="f"><span>場所</span><p id="rLoc" class="loctx"></p><div class="row"><button type="button" id="rHere" class="btn">今いる場所で探す</button><button type="button" id="rPick" class="btn">地図で選ぶ</button></div><p id="rVer" class="ver" hidden></p></div>
+ <label class="f">日付<input id="rDate" type="date"></label>
+ <label class="f">メモ<textarea id="rMemo" rows="2" maxlength="200"></textarea></label>
+ <div class="row"><button type="button" id="rDel" class="btn dang">消す</button><span class="sp"></span><button type="button" id="rNo" class="btn">やめる</button><button class="btn pri">保存</button></div>
+</form></dialog>
+
+<dialog id="dConf"><form method="dialog"><p id="cfM"></p><div class="row"><span class="sp"></span><button value="no" class="btn">やめる</button><button value="ok" id="cfOk" class="btn pri">消す</button></div></form></dialog>
+
+<dialog id="dSc"><form id="fSc">
+ <div class="dh"><h3>採点のしかた</h3><button type="button" class="x" id="scX" aria-label="閉じる">×</button></div>
+ <p class="mut" style="margin:0">項目ごとに★1〜5をつけると、重みをかけて100点満点に直します。★をつけなかった項目は計算に入れません。</p>
+ <div class="f"><span>ひな形から選ぶ</span><div class="chips wrap" id="scPre"></div></div>
+ <div class="f"><span>項目と重み（6つまで）</span><div id="scItems"></div><button type="button" id="scAdd" class="btn">項目を足す</button></div>
+ <div class="f"><span>記録するときに最初に出す形</span><div class="seg" id="scMode" role="group" aria-label="最初に出す形"><button type="button" data-m="items">項目ごと</button><button type="button" data-m="simple">ざっくり100点</button></div></div>
+ <div class="row"><span class="sp"></span><button type="button" id="scNo" class="btn">やめる</button><button class="btn pri">保存</button></div>
+</form></dialog>
+
+<dialog id="dCopy"><form method="dialog"><div class="dh"><h3>この文章をコピーしてください</h3></div><textarea id="cpT" readonly></textarea><div class="row"><span class="sp"></span><button class="btn pri">閉じる</button></div></form></dialog>
+
+<dialog id="dImg"><form method="dialog">
+ <div class="dh"><h3 id="imT">画像ができました</h3><button class="x" aria-label="閉じる">×</button></div>
+ <img id="imP" alt="">
+ <p class="mut" style="margin:0">スマホでは、画像を長押しして保存することもできます。</p>
+ <div class="row"><span class="sp"></span><a id="imDl" class="btn" download="ramen.png">画像を保存</a><button type="button" id="imSh" class="btn pri">共有する</button></div>
+</form></dialog>
+</body>
+</html>

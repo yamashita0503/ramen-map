@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>データと位置情報の扱い｜ラーメン地図</title>
+<meta name="theme-color" content="#c8161d">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#161412,#f3efe9);--mut:light-dark(#6b645c,#a59d93);--line:light-dark(#e6e1d9,#2e2a26)}
+body{margin:0;font:16px/1.8 "Zen Kaku Gothic New",system-ui,sans-serif;color:var(--ink);background:light-dark(#fff,#13110f)}
+header{background:#c8161d;color:#fff;padding:20px 16px}
+header a{color:#fff;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
+h1{font-size:24px;margin:8px 0 0}
+h2{font-size:18px;margin:28px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+small,.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><a href="./">← ラーメン地図にもどる</a><h1>データと位置情報の扱い</h1></header>
+<main>
+<p>ラーメン地図は、アカウント登録のいらないアプリです。運営者はあなたの記録を集めていません。</p>
+
+<h2>記録はこの端末の中だけにあります</h2>
+<p>撮った写真（小さく縮めたもの）、店名、品名、点数、メモは、お使いのブラウザの保存領域（IndexedDB）にだけ保存されます。運営者のサーバーには送られません。そもそも運営者はサーバーを持っていません。</p>
+<p>そのため、次のときは記録が消えます。ときどき「制覇」画面の「書き出す」でバックアップしてください。</p>
+<ul>
+<li>ブラウザの履歴やサイトデータを消したとき</li>
+<li>機種変更したとき（バックアップを新しい端末で「読み込む」と戻せます）</li>
+<li>iPhoneのSafariで、7日以上このサイトを開かなかったとき（ホーム画面に追加して使うと消えにくくなります）</li>
+</ul>
+
+<h2>位置情報を送る先</h2>
+<p>お店や地名を探すとき、次のサービスに<strong>位置（緯度・経度）や検索した言葉</strong>を送ります。写真そのものや記録は送りません。</p>
+<table>
+<tr><th>サービス</th><th>送るもの</th><th>使う場面</th></tr>
+<tr><td>OpenStreetMap のデータ検索（Overpass API：overpass.private.coffee、maps.mail.ru、overpass-api.de、overpass.kumi.systems のうち応答したもの）</td><td>撮った場所の位置</td><td>近くのラーメン店を探すとき</td></tr>
+<tr><td>OpenStreetMap Nominatim</td><td>入力した地名・駅名、Overpass が使えないときは撮った場所の位置</td><td>地図で場所を選ぶときの検索、お店さがしの予備</td></tr>
+<tr><td>国土地理院（地理院タイル・住所検索）</td><td>表示している地図の範囲、入力した地名</td><td>地図の表示、地名検索</td></tr>
+<tr><td>国土地理院（市区町村コード表）、jsDelivr（日本地図データ）</td><td>なし（ファイルを読み込むだけ）</td><td>市区町村の判定、制覇マップ</td></tr>
+<tr><td>unpkg（地図の部品 Leaflet）、Google Fonts（文字の形）</td><td>なし（ファイルを読み込むだけ）</td><td>画面の表示</td></tr>
+</table>
+<p class="mut">これらのサービスにも、ふつうのウェブサイトと同じく、あなたのIPアドレスなどの通信記録が残ります。各サービスのプライバシーポリシーをご確認ください。</p>
+<p>写真に位置情報が入っている場合は、その位置を使います。新しく撮った写真のときだけ、ブラウザに今いる場所をたずねます。位置情報の許可はブラウザの設定でいつでも取り消せます。</p>
+
+<h2>共有したときに相手に見えるもの</h2>
+<ul>
+<li><strong>画像で共有</strong>：ランキング画像（上位8軒の店名・品名・地域・点数と、ラーメンの写真）や制覇マップの画像。</li>
+<li><strong>リンクで共有</strong>：上位20軒の店名・品名・系統・点数・地域・お店の位置が、リンクの文字列の中に入ります。写真は入りません。リンクを受け取った人なら誰でも中身を見られます。</li>
+<li><strong>文章でコピー</strong>：上位10軒の店名・地域・品名・点数。</li>
+</ul>
+
+<h2>実食認証について</h2>
+<p>写真を撮った場所とお店の場所が近いときに「実食」の印をつけます。判定は端末の中だけで行うので、目安としてお使いください。</p>
+
+<h2>地図とデータの出典</h2>
+<ul>
+<li>地図：<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（国土地理院）</li>
+<li>お店の情報：© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors（ODbL）</li>
+<li>市区町村の形：<a href="https://www.npmjs.com/package/jpn-atlas">jpn-atlas</a>（国土数値情報 行政区域データをもとに作成）</li>
+<li>市区町村の名前：国土地理院 市区町村コード表</li>
+</ul>
+<p class="mut"><small>このページの内容は、アプリの作りが変わったときに更新します。</small></p>
+</main>
+</body>
+</html>

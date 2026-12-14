@@ -1,0 +1,146 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#13110f);--ink:light-dark(#161412,#f3efe9);--mut:light-dark(#6b645c,#a59d93);--line:light-dark(#e6e1d9,#2e2a26);--card:light-dark(#fff,#1e1b18);--red:#c8161d;--yel:#ffb703;--land:light-dark(#ebe5dc,#2b2723);--pb:light-dark(#bfb5a6,#554e46);--sea:light-dark(#faf8f5,#141210);--ring:light-dark(rgba(0,0,0,.28),rgba(255,255,255,.55));--soft:light-dark(#fff3d4,#3a2f14);--ok:light-dark(#1d7a3a,#5fd38a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.head{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
+.hin{max-width:1240px;margin:0 auto;padding:16px 16px 4px}
+h1{font:400 34px/1.05 "Dela Gothic One",sans-serif;margin:0}
+nav{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:8px 12px 0;overflow-x:auto}
+nav button{flex:none;border:0;background:none;color:#fff;font-weight:700;min-height:44px;padding:8px 18px;border-radius:12px 12px 0 0}
+nav button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:12px 16px}
+.bar{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:13px;line-height:1.5}
+.lk{border:0;background:none;padding:0 0 0 4px;text-decoration:underline;font-weight:700;min-height:0}
+.mut{color:var(--mut);font-size:14px}
+.hint{color:var(--mut);font-weight:400;font-size:12px}
+input,textarea{width:100%;font-size:16px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px}
+input[type=range]{border:0;padding:0;accent-color:var(--red);background:none}
+textarea{resize:vertical}
+select{font-size:16px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px;min-height:44px;width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chip{flex:none;display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:40px;font-weight:700;font-size:14px}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c);border:2px solid #161412}
+.chip small{color:var(--mut);font-weight:400}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit}
+.chip.z{opacity:.45}
+#scPre .chip,#rCand .chip{flex:0 1 auto;max-width:100%;flex-wrap:wrap;row-gap:0;text-align:start;border-radius:14px}
+.cl{flex:none;align-self:center;font-size:13px;color:var(--mut);font-weight:700;margin-right:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;text-decoration:none;color:inherit;font-size:15px}
+.btn:disabled{opacity:.5}
+.pri{background:var(--red);border-color:var(--red);color:#fff}
+.dang{color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+
+/* 地図 */
+#mapbox{position:relative;height:clamp(330px,58vh,640px);background:var(--sea);border-radius:16px;overflow:hidden;border:1.5px solid var(--line);isolation:isolate}
+#map{position:absolute;inset:0;background:var(--sea);font-family:inherit}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:11px}
+.pinw{background:none;border:0}
+.pin{width:100%;height:100%;border-radius:50%;border:3px solid #161412;background:var(--c);color:var(--t);font:700 13px/1 "Zen Kaku Gothic New",sans-serif;display:grid;place-items:center;box-shadow:0 0 0 1.5px var(--ring),0 2px 4px rgba(0,0,0,.25)}
+.pin.on{box-shadow:0 0 0 4px var(--yel),0 3px 8px rgba(0,0,0,.35);font-size:15px}
+.pin.ov{background:#fff;color:#161412;border-color:var(--c);border-style:dashed}
+.leaflet-tooltip.pt{background:#fff;color:#161412;border:0;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.3);font-weight:700;font-size:12px;padding:2px 7px}
+.leaflet-tooltip.pt::before{display:none}
+#mapbox.lo .leaflet-tooltip.pt{display:none}
+.me-dot{width:16px;height:16px;border-radius:50%;background:#2a7de1;border:3px solid #fff;box-shadow:0 0 0 6px rgba(42,125,225,.25)}
+.mapctl{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:1000}
+.mapctl button{width:48px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:18px;padding:0}
+.mapctl #fit,.mapctl #loc{font-size:12px}
+#mapmsg{position:absolute;top:10px;left:10px;margin:0;font-size:13px;background:var(--card);padding:4px 10px;border-radius:8px;z-index:1000}
+#ovbar{position:absolute;top:10px;left:10px;width:max-content;max-width:calc(100% - 80px);border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;padding:8px 14px;min-height:40px;text-align:start;z-index:1000}
+#cross{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:none;z-index:1001}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--red)}
+#cross::before{left:23px;top:0;width:3px;height:48px}#cross::after{top:23px;left:0;height:3px;width:48px}
+.picking .pinw{opacity:.55}
+#card,#pickbar{position:absolute;left:8px;right:8px;bottom:8px;background:var(--card);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:12px 14px;max-height:62%;overflow:auto;z-index:1001}
+#pickbar p{margin:0 0 8px;font-size:14px;font-weight:700}
+#goF{display:flex;gap:6px;margin-bottom:8px}#goF input{flex:1}
+.ch{display:flex;gap:8px;align-items:flex-start}.ch>div{flex:1}
+.ch h3{margin:0;font:400 22px/1.15 "Dela Gothic One",sans-serif}.ch p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.x{border:0;background:none;font-size:24px;line-height:1;width:44px;height:44px;margin:-8px -10px 0 0;flex:none}
+.bw{margin:8px 0}
+.b{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:8px 0;text-align:start}
+.b span,.lst .tx{display:flex;flex-direction:column}
+.b small,.lst small{color:var(--mut);font-size:13px}
+.b em,.lst em{font:400 22px/1 "Dela Gothic One",sans-serif;font-style:normal;color:var(--red)}
+.lst em small{font:700 12px "Zen Kaku Gothic New",sans-serif;margin-left:2px}
+.vb{font-style:normal;font-size:11px;font-weight:700;color:var(--ok);border:1.5px solid var(--ok);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.th{border-radius:50%;object-fit:cover;display:block}
+.lst{list-style:none;margin:0;padding:0}
+.lst li>button,.lst .rr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;text-align:start}
+.lst b{font-size:16px}
+.empty{color:var(--mut);padding:18px 0}
+h2{font-size:15px;margin:16px 0 4px;color:var(--mut)}
+.big{font:400 clamp(22px,6.6vw,34px)/1.1 "Dela Gothic One",sans-serif;color:var(--ink);margin:8px 0 4px}
+.rk li>button,.rk .rr{grid-template-columns:44px 60px minmax(0,1fr) auto}
+.no{font:400 30px/1 "Dela Gothic One",sans-serif;color:var(--mut);text-align:center}
+.rk li:nth-child(-n+3) .no{color:var(--red)}
+#got li>button{grid-template-columns:minmax(0,1fr)}
+.share{margin-top:20px;padding:16px;border-radius:16px;background:var(--soft)}
+.share h3{margin:0 0 8px;font-size:17px}
+.share label{display:block;font-size:14px;font-weight:700;margin-bottom:10px}
+.share label input{margin-top:4px}
+.share .mut{margin:8px 0 0}
+
+/* 制覇 */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0 4px}
+.stat{border:1.5px solid var(--line);border-radius:16px;padding:10px 14px}
+.stat b{display:block;font:400 34px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+.stat b small{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--mut);margin-left:3px}
+.stat span{font-size:13px;color:var(--mut);font-weight:700}
+#smap{border:1.5px solid var(--line);border-radius:16px;background:var(--sea);margin:6px 0 12px;overflow:hidden}
+#smap svg{display:block;width:100%;height:clamp(280px,62vw,560px)}
+#smap .ld{fill:var(--land);stroke:var(--pb)}#smap .vs{fill:var(--red);stroke:var(--red)}#smap .pf{fill:none;stroke:var(--pb)}#smap .vd{fill:var(--red);stroke:var(--bg)}
+#smap p{margin:0;padding:24px 16px}
+.foot{margin-top:20px}
+
+/* 撮影ボタン・通知 */
+#shoot{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:10px;background:var(--yel);color:#161412;border:3px solid #161412;border-radius:999px;padding:6px 24px 6px 8px;min-height:62px;font:400 20px/1 "Dela Gothic One",sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.28);white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1200;display:flex;gap:12px;align-items:center;background:#161412;color:#fff;border-radius:14px;padding:10px 16px;font-size:14px;width:max-content;max-width:calc(100% - 24px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#toast button{border:0;background:none;color:var(--yel);font-weight:700;min-height:36px;flex:none}
+
+/* ダイアログ */
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100% - 20px));max-height:calc(100% - 20px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(20,16,12,.55)}
+dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
+.dh{display:flex;align-items:center}.dh h3{flex:1;margin:0;font:400 22px/1.1 "Dela Gothic One",sans-serif}
+.ph{display:flex;gap:14px;align-items:center}
+#rPh{flex:none;width:112px;height:112px}#rPh img,#rPh svg{width:112px;height:112px;border-radius:50%;object-fit:cover;display:block;border:4px solid #161412}
+#rSt{margin:0;font-size:14px;flex:1}
+#rSt.busy::after{content:"";display:inline-block;width:10px;height:10px;margin-left:8px;border-radius:50%;background:var(--red);animation:pu 1s infinite alternate}
+@keyframes pu{to{opacity:.2;transform:scale(.6)}}
+.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
+.f .chips{padding:2px 0}
+.sc{font:400 26px/1 "Dela Gothic One",sans-serif;color:var(--red);margin:0 2px}
+.sh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:var(--card);min-height:40px;padding:6px 12px;font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid var(--line)}
+.it span{font-size:14px}.it small{color:var(--mut);font-weight:400}
+.stars{display:flex}
+.stars button{width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--pb);padding:0}
+.stars button[aria-pressed=true]{color:var(--yel)}
+.f .lk,.rkc{align-self:flex-start;min-height:44px;font-size:14px}
+.sci{display:grid;grid-template-columns:minmax(0,1fr) 8.5em 44px;gap:6px;align-items:center;margin-bottom:6px}
+.loctx{margin:0;font-weight:400;font-size:14px}
+.ver{margin:0;font-size:13px;font-weight:700;color:var(--ok)}
+.ver.no{color:var(--mut);font-weight:400}
+#cpT{min-height:160px;font-size:14px}
+#imP{width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:var(--sea)}
+
+@media(min-width:900px){
+ #v-map{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 28px;align-items:start}
+ .flt{grid-column:1/-1}
+ #mapbox{position:sticky;top:12px;height:calc(100vh - 220px);min-height:440px}
+ .side h2{margin-top:4px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}

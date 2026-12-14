@@ -1,0 +1,628 @@
+'use strict';
+/* ラーメン地図 — 端末の中だけで動くラーメン記録アプリ
+   地図: 地理院タイル / お店さがし: OpenStreetMap (Overpass API) / 地名さがし: Nominatim・地理院
+   市区町村の判定: jpn-atlas (国土数値情報) と地理院の市区町村コード表 */
+(() => {
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP_URL = location.origin + location.pathname;
+
+/* ---------- 系統・見た目 ---------- */
+const STY = [['醤油','#6b3416','mcne'],['塩','#e6c15c','cnr'],['味噌','#c26a24','cbn'],['豚骨','#efe3c6','ckn'],['家系','#9c5a22','scpn'],['二郎系','#4a2e18','j'],['煮干し','#857766','cnm'],['鶏白湯','#f0d49a','cnv'],['担々麺','#d43d1a','d'],['つけ麺','#2f2119','tc'],['まぜそば','#b0802e','pny'],['その他','#8a8a8a','cn']];
+const SC = {}, TP = {};
+STY.forEach(([n, c, t]) => { SC[n] = c; TP[n] = t; });
+const col = s => SC[s] || SC['その他'];
+const lite = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+const PREF = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県'.split(',');
+const PT = {
+ c:'<circle cx="36" cy="38" r="13" fill="#b9805c"/><circle cx="36" cy="38" r="8" fill="#d8a27e"/>',
+ e:'<ellipse cx="64" cy="37" rx="10" ry="8" fill="#f7f2e6"/><circle cx="64" cy="37" r="5" fill="#ee9b1e"/>',
+ p:'<rect x="58" y="20" width="16" height="26" rx="1" fill="#1f2a22" transform="rotate(14 66 33)"/><rect x="64" y="24" width="16" height="26" rx="1" fill="#26332a" transform="rotate(24 72 37)"/>',
+ n:'<g fill="#79b34f"><circle cx="45" cy="62" r="2.8"/><circle cx="51" cy="67" r="2.8"/><circle cx="40" cy="57" r="2.8"/><circle cx="56" cy="60" r="2.8"/><circle cx="47" cy="71" r="2.8"/></g>',
+ m:'<g fill="#c99a4f"><rect x="25" y="55" width="5" height="15" rx="1" transform="rotate(-20 27 62)"/><rect x="32" y="57" width="5" height="15" rx="1" transform="rotate(-6 34 64)"/></g>',
+ s:'<path d="M27 56c9-5 18 0 15 9s-13 10-18 4-4-10 3-13z" fill="#2e6b2b"/>',
+ j:'<circle cx="52" cy="46" r="27" fill="#f2ecd9"/><g stroke="#d6cba8" stroke-width="1.8" fill="none"><path d="M33 40q8-6 16 0t16 0"/><path d="M30 48q9-6 18 0t18 0"/><path d="M35 56q8-5 16 0t16 0"/></g><rect x="20" y="58" width="22" height="14" rx="4" fill="#8a573a"/><rect x="58" y="64" width="18" height="12" rx="4" fill="#7a4b30"/>',
+ b:'<g fill="#f2c21b"><circle cx="58" cy="60" r="2.8"/><circle cx="63" cy="64" r="2.8"/><circle cx="60" cy="68" r="2.8"/><circle cx="67" cy="58" r="2.8"/><circle cx="55" cy="66" r="2.8"/></g><rect x="60" y="28" width="12" height="12" rx="1.5" fill="#fff0a6"/>',
+ k:'<g fill="#2a1d17"><path d="M58 56q6-5 11 1q-5 5-11-1z"/><path d="M52 66q6-4 10 2q-5 4-10-2z"/></g>',
+ r:'<circle cx="64" cy="40" r="8" fill="#fbf7f0"/><path d="M64 40m-4 0a4 4 0 1 1 4 4a2.5 2.5 0 1 1-2.5-2.5" fill="none" stroke="#e05a8a" stroke-width="1.8"/>',
+ v:'<g fill="#fffdf6" opacity=".75"><circle cx="40" cy="62" r="3"/><circle cx="60" cy="46" r="2.5"/><circle cx="66" cy="62" r="2"/></g>',
+ d:'<g fill="#a5200d" opacity=".85"><circle cx="34" cy="36" r="5"/><circle cx="64" cy="64" r="4"/><circle cx="68" cy="38" r="3.5"/><circle cx="34" cy="64" r="3.5"/></g><circle cx="50" cy="50" r="11" fill="#6d3d22"/><g fill="#7a9f3a"><circle cx="46" cy="47" r="2"/><circle cx="54" cy="53" r="2"/></g>',
+ t:'<g stroke="#ead28a" stroke-width="3.2" fill="none" stroke-linecap="round"><path d="M24 38q13-8 26 0t26 0"/><path d="M22 47q14-8 28 0t28 0"/><path d="M22 56q14-8 28 0t28 0"/><path d="M26 65q12-8 24 0t24 0"/></g>',
+ y:'<circle cx="50" cy="52" r="9" fill="#fff6dd"/><circle cx="50" cy="52" r="6" fill="#f2a516"/>'
+};
+const bowl = (st, sz) => `<svg class="th" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#161412"/><circle cx="50" cy="50" r="45.5" fill="none" stroke="#c8161d" stroke-width="2.4" stroke-dasharray="5 3"/><circle cx="50" cy="50" r="41" fill="${col(st)}"/>${[...(TP[st] || TP['その他'])].map(k => PT[k] || '').join('')}</svg>`;
+const okImg = s => typeof s === 'string' && s.length < 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+const th = (b, sz) => b && okImg(b.img) ? `<img class="th" src="${b.img}" alt="" width="${sz}" height="${sz}">` : bowl(b && b.style, sz);
+
+/* 品名・店名から系統を推測（候補を出すだけ） */
+const GUESS = [
+ ['つけ麺', /つけ麺|つけめん|付け麺|ざる中華/],
+ ['まぜそば', /まぜそば|混ぜそば|油そば|あぶらそば|汁なし/],
+ ['担々麺', /担々|担担|坦々|坦坦|タンタン/],
+ ['二郎系', /二郎|ジロー|豚山|ラーメン小|小ラーメン|ヤサイ|マシ/],
+ ['家系', /家系|吉村家|壱系|武蔵家|杉田家|王道家|魂心家|町田商店|[^\s　家]家$/],
+ ['鶏白湯', /鶏白湯|鶏パイタン|とりぱいたん/],
+ ['煮干し', /煮干|にぼし|ニボ/],
+ ['味噌', /味噌|みそ|ミソ/],
+ ['豚骨', /豚骨|とんこつ|トンコツ|博多|長浜|久留米/],
+ ['塩', /塩/],
+ ['醤油', /醤油|醬油|しょうゆ|しょう油|中華そば|支那そば/]
+];
+const guess = t => { for (const [s, re] of GUESS) if (re.test(t || '')) return s; return ''; };
+
+/* ---------- 小道具 ---------- */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fd = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? (+m[1] !== new Date().getFullYear() ? m[1] + '/' : '') + (+m[2]) + '/' + (+m[3]) : ''; };
+const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const nm = s => String(s || '').replace(/[\s　]+/g, '').toLowerCase();
+const num = v => typeof v === 'number' && isFinite(v);
+const inJp = (la, ln) => num(la) && num(ln) && la > 20 && la < 46.5 && ln > 122 && ln < 154.5;
+const R = Math.PI / 180;
+const km = (a, b) => { const h = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+const str = (v, n) => String(v ?? '').slice(0, n);
+function fetchT(url, opt = {}, ms = 15000) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, {...opt, signal: c.signal}).finally(() => clearTimeout(t)); }
+
+/* ---------- 採点 ---------- */
+const DEF_SC = {mode: 'items', items: [{k:'soup',n:'スープ',w:1},{k:'men',n:'麺',w:1},{k:'gu',n:'具',w:1},{k:'bal',n:'全体のバランス',w:1}]};
+const PRE = [['基本',['スープ','麺','具','全体のバランス']],['二郎系向け',['スープ','麺','豚','ヤサイ','量']],['こだわり',['スープ','麺','チャーシュー','味玉','香り','コスパ']]];
+const calc = ps => { let a = 0, b = 0; for (const p of ps) { a += p.w * p.v; b += p.w * 5; } return b ? Math.round(a / b * 100) : 0; };
+function cfg() { const c = S.meta.sc; if (c && Array.isArray(c.items) && c.items.length) return {mode: c.mode === 'simple' ? 'simple' : 'items', items: c.items.filter(i => i && i.k).slice(0, 6).map(i => ({k: String(i.k), n: str(i.n || '項目', 12), w: [1,2,3].includes(+i.w) ? +i.w : 1}))}; return DEF_SC; }
+const okParts = b => b && Array.isArray(b.parts) && b.parts.length ? b.parts : null;
+const partsTxt = b => { const p = okParts(b); return p ? p.map(x => `${x.n}${x.v}`).join(' ') : ''; };
+
+/* ---------- 状態 ---------- */
+const S = {shops: new Map(), bowls: new Map(), meta: {}};
+const DS = [['d1','試作家','神奈川県','横浜市',35.4652,139.6196],['d2','中華そば ためし','東京都','杉並区',35.7046,139.6208],['d3','豚山盛','東京都','港区',35.6489,139.7458],['d4','味噌処 みほん','北海道','札幌市',43.0566,141.3527],['d5','煮干し 見習い','東京都','新宿区',35.6934,139.7019],['d6','塩らぁ麺 仮名','東京都','渋谷区',35.6603,139.6992],['d7','とんこつ 例示','福岡県','福岡市',33.5902,130.4207],['d8','つけ麺 下書き','東京都','豊島区',35.7293,139.7109]];
+const DBW = [['d1','ラーメン並 海苔増し','家系',[5,5,4,5],'2026-12-06',1],['d1','チャーシューメン','家系',[4,5,5,4],'2026-11-15',1],['d2','特製中華そば','醤油',[5,4,4,5],'2026-12-01',1],['d3','小ラーメン ニンニク少し','二郎系',[4,5,5,3],'2026-11-28',0],['d4','札幌味噌ラーメン','味噌',[5,4,5,4],'2026-10-12',1],['d5','濃厚煮干しそば','煮干し',[4,4,3,4],'2026-11-20',0],['d6','塩らぁ麺','塩',[5,4,3,4],'2026-12-10',1],['d7','ラーメン バリカタ','豚骨',[5,5,3,4],'2026-09-30',0],['d8','濃厚つけ麺 大盛り','つけ麺',[4,5,4,3],'2026-11-05',1]];
+const DEMO = {
+ shops: new Map(DS.map(([id, name, pref, area, lat, lng]) => [id, {id, name, pref, area, lat, lng, muni: ''}])),
+ bowls: new Map(DBW.map(([sid, dish, style, pv, date, v], i) => { const parts = pv.map((x, j) => ({k: DEF_SC.items[j].k, n: DEF_SC.items[j].n, w: 1, v: x})); return ['e' + i, {id: 'e' + i, sid, dish, style, score: calc(parts), parts, memo: '', date, img: '', ts: i, v}]; }))
+};
+let ready = false, demo = false, A = [], RK = [], sel = null, fq = '', rkS = '', rkK = '', ov = null, rec = null, pickCb = null, rkEdited = false, view = null, curSec = 'map', smZ = 'me';
+const fS = new Set();
+const box = $('#mapbox'), dRec = $('#dRec');
+
+/* ---------- 保存（IndexedDB、使えなければ localStorage） ---------- */
+const store = (() => {
+ let idb = null; const LS = 'ramen-map.v1';
+ const open = () => new Promise((ok, ng) => { const r = indexedDB.open('ramen-map', 1); r.onupgradeneeded = () => { const d = r.result; for (const s of ['shops', 'bowls', 'meta']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath: 'id'}); }; r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); r.onblocked = () => ng(new Error('blocked')); });
+ const run = (st, mode, f) => new Promise((ok, ng) => { const t = idb.transaction(st, mode); const q = f(t.objectStore(st)); t.oncomplete = () => ok(q && q.result); t.onerror = () => ng(t.error); t.onabort = () => ng(t.error); });
+ const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify({shops: [...S.shops.values()], bowls: [...S.bowls.values()], meta: S.meta})); } catch (e) { toast('この端末に保存できませんでした。容量が足りないかもしれません。'); } };
+ return {
+  async load() {
+   try {
+    idb = await open();
+    const [sh, bw, me] = await Promise.all([run('shops', 'readonly', s => s.getAll()), run('bowls', 'readonly', s => s.getAll()), run('meta', 'readonly', s => s.get('meta'))]);
+    sh.forEach(s => S.shops.set(s.id, s)); bw.forEach(b => S.bowls.set(b.id, b));
+    if (me) { const {id, ...m} = me; S.meta = m; }
+   } catch (e) {
+    idb = null;
+    try { const o = JSON.parse(localStorage.getItem(LS) || '{}'); (o.shops || []).forEach(s => S.shops.set(s.id, s)); (o.bowls || []).forEach(b => S.bowls.set(b.id, b)); S.meta = o.meta && typeof o.meta === 'object' ? o.meta : {}; } catch (_) {}
+   }
+  },
+  async put(c, o) { if (idb) { try { await run(c, 'readwrite', s => s.put(o)); } catch (e) { toast('保存できませんでした。端末の空き容量を確かめてください。'); } } else lsSave(); },
+  async del(c, id) { if (idb) { try { await run(c, 'readwrite', s => s.delete(id)); } catch (e) { toast('消せませんでした'); } } else lsSave(); },
+  async meta() { if (idb) { try { await run('meta', 'readwrite', s => s.put({...S.meta, id: 'meta'})); } catch (e) { toast('設定を保存できませんでした'); } } else lsSave(); }
+ };
+})();
+async function put(c, o) { S[c].set(o.id, o); render(); await store.put(c, o); }
+async function del(c, id) { S[c].delete(id); render(); await store.del(c, id); }
+async function saveMeta(p) { S.meta = {...S.meta, ...p}; await store.meta(); return true; }
+
+/* ---------- 市区町村の判定（jpn-atlas と同じ正積方位図法） ---------- */
+const raw = (l, p) => { const cl = Math.cos(l), cp = Math.cos(p), k = Math.sqrt(2 / (1 + cp * cl)); return [k * cp * Math.sin(l), k * Math.sin(p)]; };
+const C0 = raw(138.5 * R, 35.7 * R), DP = -35.7 * R, CD = Math.cos(DP), SD = Math.sin(DP);
+function proj(lng, lat) { const l = (lng - 138.5) * R, p = lat * R, cp = Math.cos(p), x = Math.cos(l) * cp, y = Math.sin(l) * cp, z = Math.sin(p); const q = raw(Math.atan2(y, x * CD - z * SD), Math.asin(z * CD + x * SD)); return [2500 + 1700 * (q[0] - C0[0]), -1930 - 1700 * (q[1] - C0[1])]; }
+const inPoly = (x, y, rings) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [p, q] = r[j]; if ((b > y) !== (q > y) && x < (p - a) * (y - b) / (q - b) + a) c = !c; } return c; };
+let atlas = null, atlasP = null, names = null;
+function loadAtlas() {
+ if (!atlasP) atlasP = (async () => {
+  const [J, tj] = await Promise.all([fetchT('https://cdn.jsdelivr.net/npm/jpn-atlas@1.0.2/japan/japan.json', {}, 30000).then(r => r.json()), import('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm')]);
+  const O = J.objects, f1 = v => Math.round(v * 10) / 10;
+  const dOf = g => { const poly = /Polygon/.test(g.type), rs = g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : g.type === 'LineString' ? [g.coordinates] : g.coordinates; return rs.map(r => 'M' + r.map(p => f1(p[0]) + ' ' + f1(p[1])).join('L') + (poly ? 'Z' : '')).join(''); };
+  const munis = tj.feature(J, O.municipalities).features.filter(f => f.geometry).map(f => {
+   const g = f.geometry, ps = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; const bb = [1e9, 1e9, -1e9, -1e9];
+   for (const pl of ps) for (const [x, y] of pl[0]) { if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (x > bb[2]) bb[2] = x; if (y > bb[3]) bb[3] = y; }
+   return {id: String(f.id).padStart(5, '0'), ps, bb, g};
+  });
+  const all = [1e9, 1e9, -1e9, -1e9]; for (const m of munis) { if (m.id === '13421') continue; all[0] = Math.min(all[0], m.bb[0]); all[1] = Math.min(all[1], m.bb[1]); all[2] = Math.max(all[2], m.bb[2]); all[3] = Math.max(all[3], m.bb[3]); }
+  const pad = 10, jp = [all[0] - pad, all[1] - pad, all[2] - all[0] + pad * 2, all[3] - all[1] + pad * 2];
+  atlas = {land: tj.feature(J, O.country).features.map(f => dOf(f.geometry)).join(''), pref: dOf(tj.mesh(J, O.prefectures, (a, b) => a !== b)), munis, byId: new Map(munis.map(m => [m.id, m])), dOf, jp};
+  return atlas;
+ })().catch(e => { atlasP = null; throw e; });
+ return atlasP;
+}
+async function loadNames() {
+ if (names) return names;
+ try { const c = JSON.parse(localStorage.getItem('ramen-map.muni.v1') || 'null'); if (c && c.n > 1000) return names = new Map(Object.entries(c.m)); } catch (e) {}
+ const tx = await (await fetchT('https://maps.gsi.go.jp/js/muni.js', {}, 20000)).text();
+ const m = {}; let n = 0;
+ for (const x of tx.matchAll(/MUNI_ARRAY\["\d+"\]\s*=\s*'\d+,[^,']+,(\d+),([^']+)'/g)) { m[x[1].padStart(5, '0')] = x[2].replace(/[\s　]+/g, ''); n++; }
+ if (n < 1000) throw new Error('names');
+ try { localStorage.setItem('ramen-map.muni.v1', JSON.stringify({n, m})); } catch (e) {}
+ return names = new Map(Object.entries(m));
+}
+/* 政令市は区ごとの名前しかないので、区の名前から「〇〇市」を取り出す */
+function nameOf(id, nmap) {
+ if (!nmap || !id) return ''; const n = nmap.get(id); if (n) return n;
+ const base = +id; for (let k = base + 1; k < base + 40; k++) { const w = nmap.get(String(k).padStart(5, '0')); const m = w && /^(.+?市)/.exec(w); if (m) return m[1]; }
+ return '';
+}
+function muniOf(lat, lng) { if (!atlas || !num(lat)) return ''; const [x, y] = proj(lng, lat); for (const m of atlas.munis) { const b = m.bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; for (const pl of m.ps) if (inPoly(x, y, pl)) return m.id; } return ''; }
+const prefOf = code => code && code !== '-' ? PREF[+code.slice(0, 2) - 1] || '' : '';
+let enriching = false;
+async function enrich() {
+ if (enriching) return; const need = [...S.shops.values()].filter(s => num(s.lat) && (!s.muni || (s.muni !== '-' && !s.area)));
+ if (!need.length) return; enriching = true;
+ try {
+  await loadAtlas(); let nmap = null; try { nmap = await loadNames(); } catch (e) {}
+  for (const s0 of need) { const s = S.shops.get(s0.id); if (!s || !num(s.lat)) continue; const id = muniOf(s.lat, s.lng); if (!id) { await put('shops', {...s, muni: '-'}); continue; } if (!nmap && s.muni === id) continue; await put('shops', {...s, muni: id, pref: prefOf(id), area: nameOf(id, nmap)}); }
+ } catch (e) {} finally { enriching = false; }
+}
+
+/* ---------- 集計 ---------- */
+function agg() { const d = demo ? DEMO : S, m = new Map(); for (const s of d.shops.values()) m.set(s.id, {...s, bowls: []}); for (const b of d.bowls.values()) { const s = m.get(b.sid); if (s) s.bowls.push(b); } const out = []; for (const s of m.values()) { if (!s.bowls.length) continue; s.bowls.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.ts - a.ts); s.best = s.bowls.reduce((a, b) => b.score > a.score ? b : a); s.styles = new Set(s.bowls.map(b => b.style)); out.push(s); } return out; }
+const where = s => [s.pref, s.area].filter(Boolean).join(' ') || (num(s.lat) ? '' : '場所未設定');
+const gm = s => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([s.name, s.pref, s.area].filter(Boolean).join(' '));
+const match = s => (!fS.size || [...s.styles].some(x => fS.has(x))) && (!fq || [s.name, s.pref, s.area, ...s.bowls.map(b => b.dish)].join(' ').toLowerCase().includes(fq));
+const byName = n => { const k = nm(n); if (!k) return null; for (const s of S.shops.values()) if (nm(s.name) === k) return s; return null; };
+const vb = b => b && b.v ? '<i class="vb">実食</i>' : '';
+
+function render() {
+ demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk;
+ const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
+ $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
+ renderPins(F);
+ $('#cnt').textContent = `${F.length}軒 · ${F.reduce((n, s) => n + s.bowls.length, 0)}杯` + (fS.size || fq ? '（絞り込み中）' : '');
+ $('#list').innerHTML = [...F].sort((a, b) => String(b.bowls[0].date).localeCompare(String(a.bowls[0].date))).map(s => `<li><button type="button" data-sid="${esc(s.id)}">${th(s.best, 56)}<span class="tx"><b>${esc(s.name)}${vb(s.bowls.find(b => b.v))}</b><small>${esc(s.best.dish || s.best.style)} · ${esc(s.best.style)}</small><small>${esc(where(s))}${s.bowls.length > 1 ? ' · ' + s.bowls.length + '杯' : ''}</small></span><em>${s.best.score | 0}<small>点</small></em></button></li>`).join('') || `<li class="empty">${A.length ? '条件に合うお店がありません。' : 'まだ記録がありません。下の「一杯を撮る」から、最初の一杯をどうぞ。'}</li>`;
+ renderCard(); renderRank(); renderGot(); renderStats(); renderView();
+ $('#shopDl').innerHTML = [...S.shops.values()].map(s => `<option value="${esc(s.name)}"></option>`).join('');
+ $('#ovbar').hidden = !ov; if (ov) $('#ovbar').textContent = `「${ov.t}」を重ねて表示中　×`;
+}
+
+/* ---------- 地図（Leaflet + 地理院タイル） ---------- */
+let map = null, pinLayer = null, ovLayer = null, meMark = null, fitted = false;
+function initMap() {
+ if (!window.L) { $('#mapmsg').textContent = '地図を読み込めませんでした。通信を確かめて、開き直してください。'; return; }
+ map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.5}).setView([36.4, 137.8], 5);
+ L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {minZoom: 5, maxZoom: 18, maxNativeZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> | 店舗 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+ pinLayer = L.layerGroup().addTo(map); ovLayer = L.layerGroup().addTo(map);
+ const lo = () => box.classList.toggle('lo', map.getZoom() < 14);
+ map.on('zoomend', lo); lo();
+ map.on('click', () => { if (sel && !pickCb) { sel = null; render(); } });
+ $('#mapmsg').hidden = true;
+}
+const icon = (cls, txt, c, z) => L.divIcon({className: 'pinw', html: `<span class="pin ${cls}" style="--c:${c};--t:${lite(c) ? '#161412' : '#fff'}">${esc(txt)}</span>`, iconSize: [z, z], iconAnchor: [z / 2, z / 2]});
+function renderPins(F) {
+ if (!map) return; pinLayer.clearLayers(); ovLayer.clearLayers();
+ for (const s of F) if (num(s.lat)) {
+  const on = s.id === sel, z = on ? 42 : 30;
+  const m = L.marker([s.lat, s.lng], {icon: icon(on ? 'on' : '', s.best.style[0], col(s.best.style), z), title: s.name, zIndexOffset: on ? 1000 : 0, riseOnHover: true});
+  m.bindTooltip(esc(s.name), {permanent: true, direction: 'right', offset: [z / 2, 0], className: 'pt'});
+  m.on('click', () => { sel = s.id; render(); });
+  pinLayer.addLayer(m);
+ }
+ if (ov) for (const i of ov.i) if (num(i.lat)) {
+  const m = L.marker([i.lat, i.lng], {icon: icon('ov', i.r, col(i.s), 30), title: i.n});
+  m.bindTooltip(esc(`${i.r}位 ${i.n}`), {permanent: true, direction: 'right', offset: [15, 0], className: 'pt'});
+  m.on('click', () => toast(`${i.r}位 ${i.n}${i.d ? '　' + i.d : ''}　${i.sc}点`));
+  ovLayer.addLayer(m);
+ }
+}
+function fitPts(P) { if (!map) return; if (!P.length) { map.setView([36.4, 137.8], 5); return; } if (P.length === 1) { map.setView(P[0], 15); return; } map.fitBounds(L.latLngBounds(P).pad(0.15), {maxZoom: 16}); }
+const ptsOf = F => F.filter(s => num(s.lat)).map(s => [s.lat, s.lng]);
+function fitDense(F) { const P = F.filter(s => num(s.lat)); let best = []; for (const p of P) { const n = P.filter(q => km(p, q) < 40); if (n.length > best.length) best = n; } fitPts(ptsOf(best)); }
+function centerOn(s, z) { if (!map) return; map.setView([s.lat, s.lng], Math.max(map.getZoom(), z), {animate: false}); if (sel && !pickCb) map.panBy([0, box.clientHeight * 0.18], {animate: false}); }
+$('#zin').onclick = () => map && map.zoomIn();
+$('#zout').onclick = () => map && map.zoomOut();
+$('#fit').onclick = () => fitPts([...ptsOf(A.filter(match)), ...(ov ? ov.i.filter(i => num(i.lat)).map(i => [i.lat, i.lng]) : [])]);
+$('#loc').onclick = async () => { const b = $('#loc'); b.disabled = true; try { const h = await here(); showMe(h); map.setView([h.lat, h.lng], 16); } catch (e) { toast(geoErr(e)); } b.disabled = false; };
+$('#ovbar').onclick = () => { ov = null; render(); };
+function showMe(h) { if (!map) return; if (meMark) meMark.remove(); meMark = L.marker([h.lat, h.lng], {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8]}), interactive: false, keyboard: false}).addTo(map); }
+
+/* ---------- 一覧・カード ---------- */
+$('#chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const s = b.dataset.s; if (!s) fS.clear(); else fS.has(s) ? fS.delete(s) : fS.add(s); render(); const P = ptsOf(A.filter(match)); if (P.length) fitPts(P); };
+$('#q').oninput = e => { fq = e.target.value.trim().toLowerCase(); render(); };
+$('#list').onclick = e => { const b = e.target.closest('[data-sid]'); if (b) selShop(b.dataset.sid); };
+function selShop(id) { sel = id; const s = A.find(x => x.id === id); toMap(s && num(s.lat) ? () => centerOn(s, 16) : null); box.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
+function renderCard() {
+ const c = $('#card'), s = sel && A.find(x => x.id === sel); if (!s || pickCb) { c.hidden = true; return; } c.hidden = false;
+ c.innerHTML = `<div class="ch"><div><h3>${esc(s.name)}</h3><p>${esc(where(s) || '場所未設定')} · ${s.bowls.length}杯 · 最高 ${s.best.score | 0}点</p></div><button type="button" class="x" data-a="x" aria-label="閉じる">×</button></div><div class="bw">${s.bowls.map(b => `<button type="button" class="b" data-bid="${esc(b.id)}">${th(b, 52)}<span><b>${esc(b.dish || '品名なし')}${vb(b)}</b><small>${esc(b.style)} · ${fd(b.date)}${partsTxt(b) ? ' · ' + esc(partsTxt(b)) : ''}${b.memo ? ' · ' + esc(b.memo) : ''}</small></span><em>${b.score | 0}</em></button>`).join('')}</div><div class="row">${num(s.lat) ? `<a class="btn" href="${esc(gm(s))}" target="_blank" rel="noopener">Googleマップで見る</a>` : ''}${demo ? '' : `<button type="button" class="btn" data-a="loc">${num(s.lat) ? '場所を直す' : '場所を決める'}</button>`}</div>`;
+}
+$('#card').onclick = e => { const t = e.target.closest('[data-a],[data-bid]'); if (!t) return; if (t.dataset.a === 'x') { sel = null; render(); } else if (t.dataset.a === 'loc') fixLoc(sel); else if (t.dataset.bid) { if (demo) toast('見本の記録は直せません。自分の一杯を撮ると記録が始まります。'); else openEdit(t.dataset.bid); } };
+function fixLoc(id) { const s = S.shops.get(id); if (!s) return; startPick(num(s.lat) ? s : null, ll => { put('shops', {...s, lat: ll.lat, lng: ll.lng, muni: '', pref: '', area: ''}).then(enrich); sel = id; render(); toast('場所を保存しました'); }); }
+
+/* ---------- 地図で場所を選ぶ ---------- */
+function startPick(ll, cb, cancel) {
+ pickCb = {cb, cancel}; box.classList.add('picking'); $('#pickbar').hidden = false; $('#cross').hidden = false; $('#shoot').hidden = true; $('#goQ').value = '';
+ toMap(() => { if (ll && num(ll.lat)) map.setView([ll.lat, ll.lng], 17, {animate: false}); box.scrollIntoView({block: 'nearest'}); });
+}
+function endPick(ok) {
+ const p = pickCb; if (!p) return; const c = map ? map.getCenter() : null;
+ if (ok && (!c || !inJp(c.lat, c.lng))) { toast('日本の中で選んでください'); return; }
+ pickCb = null; box.classList.remove('picking'); $('#pickbar').hidden = true; $('#cross').hidden = true; $('#shoot').hidden = false; render();
+ if (ok) p.cb({lat: c.lat, lng: c.lng}); else if (p.cancel) p.cancel();
+}
+$('#pickOk').onclick = () => endPick(true);
+$('#pickNo').onclick = () => endPick(false);
+async function geocode(q) {
+ try { const r = await fetchT(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=jp&accept-language=ja&q=${encodeURIComponent(q)}`, {}, 10000); const j = await r.json(); const a = j.map(x => ({lat: +x.lat, lng: +x.lon})).filter(x => inJp(x.lat, x.lng)); if (a.length) return a[0]; } catch (e) {}
+ try { const r = await fetchT('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q), {}, 10000); const j = await r.json(); const a = j.map(x => ({lat: x.geometry.coordinates[1], lng: x.geometry.coordinates[0]})).filter(x => inJp(x.lat, x.lng)); if (a.length) return a[0]; } catch (e) {}
+ return null;
+}
+$('#goF').onsubmit = async e => {
+ e.preventDefault(); const q = $('#goQ').value.trim(); if (!q || !map) return;
+ const m = /(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(q); if (m && inJp(+m[1], +m[2])) { map.setView([+m[1], +m[2]], 17); return; }
+ const b = $('#goF button'); b.disabled = true; b.textContent = '探し中…';
+ const r = await geocode(q.slice(0, 60)); if (r) map.setView([r.lat, r.lng], 16); else toast('場所が見つかりませんでした。別の言い方で試してください。');
+ b.disabled = false; b.textContent = '移動';
+};
+
+/* ---------- 位置とお店さがし ---------- */
+function here() { return new Promise((ok, ng) => { if (!navigator.geolocation) return ng({code: 9}); navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), ng, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000}); }); }
+const geoErr = e => e && e.code === 1 ? '位置情報が許可されていません。ブラウザの設定で、このサイトに位置情報を許可してください。' : '今いる場所が分かりませんでした。屋外か窓の近くで試してください。';
+/* 公開の Overpass サーバーは日によって混んだり止まったりするので、順番に試して最初に答えたものを使う */
+const OVP = ['https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+function firstOk(fns, gap) {
+ return new Promise((ok, ng) => {
+  let left = fns.length, done = false, nx = 0, tm = 0;
+  const start = () => { clearTimeout(tm); if (done || nx >= fns.length) return; const i = nx++;
+   fns[i]().then(v => { if (!done) { done = true; clearTimeout(tm); ok(v); } }, () => { if (--left === 0 && !done) { done = true; ng(new Error('all')); } else start(); });
+   tm = setTimeout(start, gap); };
+  start();
+ });
+}
+const shopOf = (e, t) => { let n = t['name:ja'] || t.name || ''; if (t.branch && !n.includes(t.branch)) n += ' ' + t.branch; return n.trim(); };
+async function osmNear(ll, rad = 350) {
+ const a = `(around:${rad},${ll.lat.toFixed(5)},${ll.lng.toFixed(5)})`, am = '["amenity"~"^(restaurant|fast_food)$"]';
+ const q = `[out:json][timeout:15];(nwr${a}${am}["cuisine"~"ramen",i];nwr${a}${am}["name"~"ラーメン|らーめん|らあめん|らぁ麺|拉麺|中華そば|つけ麺|まぜそば|油そば|麺"];);out center 40;`;
+ const body = 'data=' + encodeURIComponent(q), seen = new Set();
+ let list;
+ try {
+  const els = await firstOk(OVP.map(ep => () => fetchT(ep, {method: 'POST', body, headers: {'Content-Type': 'application/x-www-form-urlencoded'}}, 20000).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!j || !Array.isArray(j.elements) || (j.remark && /error/i.test(j.remark) && !j.elements.length)) throw 0; return j.elements; })), 4000);
+  list = els.map(e => { const t = e.tags || {}; return {osm: e.type + '/' + e.id, name: str(shopOf(e, t), 60), lat: e.lat ?? (e.center && e.center.lat), lng: e.lon ?? (e.center && e.center.lon), cu: t.cuisine || ''}; });
+ } catch (e) {
+  /* 予備：Nominatim で「ラーメン」を名前に含むお店だけ探す（少なめだが止まりにくい） */
+  const d = 0.0045, r = await fetchT(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&accept-language=ja&bounded=1&viewbox=${ll.lng - d},${ll.lat + d},${ll.lng + d},${ll.lat - d}&q=${encodeURIComponent('ラーメン')}`, {}, 10000);
+  const j = await r.json(); if (!Array.isArray(j)) throw e;
+  list = j.filter(x => x.category === 'amenity').map(x => ({osm: x.osm_type + '/' + x.osm_id, name: str(x.name || '', 60), lat: +x.lat, lng: +x.lon, cu: ''}));
+  if (!list.length) throw e;
+ }
+ return list.filter(x => x.name && num(x.lat) && !(/udon|soba|sushi|pasta|italian|spaghetti/.test(x.cu) && !/ramen/.test(x.cu)) && !/パスタ|スパゲッティ|洋麺|うどん|蕎麦/.test(x.name))
+  .map(x => ({...x, d: km(x, ll)})).sort((a, b) => a.d - b.d)
+  .filter(x => { const k = nm(x.name); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+}
+
+/* ---------- 写真から記録 ---------- */
+$('#shoot').onclick = () => { $('#file').value = ''; $('#file').click(); };
+$('#file').onchange = () => { const f = $('#file').files[0]; if (f) openNew(f); };
+function loadImg(src) { return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = src; }); }
+function cut(im, max, sq) { const w = im.naturalWidth, h = im.naturalHeight; let sx = 0, sy = 0, sw = w, sh = h; if (sq) { const m = Math.min(w, h); sx = (w - m) / 2; sy = (h - m) / 2; sw = sh = m; } const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k)); c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }
+function exif(buf) { const v = new DataView(buf); if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return {}; let o = 2; while (o + 10 < v.byteLength) { const mk = v.getUint16(o); if ((mk & 0xFF00) !== 0xFF00) break; const len = v.getUint16(o + 2); if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiff(v, o + 10); o += 2 + len; } return {}; }
+function tiff(v, t) {
+ const le = v.getUint16(t) === 0x4949, u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+ const ifd = p => { const n = u16(t + p), r = {}; for (let i = 0; i < n; i++) { const e = t + p + 2 + i * 12; r[u16(e)] = {ty: u16(e + 2), n: u32(e + 4), o: e + 8}; } return r; };
+ const val = e => { const sz = {1:1,2:1,3:2,4:4,5:8,7:1}[e.ty] || 1, p = sz * e.n > 4 ? t + u32(e.o) : e.o; if (e.ty === 2) { let s = ''; for (let i = 0; i < e.n - 1; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; } if (e.ty === 5) { const a = []; for (let i = 0; i < e.n; i++) a.push(u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); return a; } if (e.ty === 3) return u16(p); if (e.ty === 4) return u32(p); return null; };
+ const out = {}, i0 = ifd(u32(t + 4)); let ds = '';
+ if (i0[0x8769]) { const x = ifd(val(i0[0x8769])); if (x[0x9003]) ds = val(x[0x9003]); } if (!ds && i0[0x132]) ds = val(i0[0x132]);
+ const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(ds || '');
+ if (m) { out.date = `${m[1]}-${m[2]}-${m[3]}`; out.time = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(); }
+ if (i0[0x8825]) { const g = ifd(val(i0[0x8825])); if (g[2] && g[4]) { const dm = a => a[0] + a[1] / 60 + a[2] / 3600; let la = dm(val(g[2])), ln = dm(val(g[4])); if (g[1] && val(g[1]) === 'S') la = -la; if (g[3] && val(g[3]) === 'W') ln = -ln; if (inJp(la, ln)) { out.lat = la; out.lng = ln; } } }
+ return out;
+}
+function st(t, busy) { const p = $('#rSt'); p.textContent = t || ''; p.classList.toggle('busy', !!busy); }
+async function openNew(f) {
+ let im, url = URL.createObjectURL(f); try { im = await loadImg(url); } catch (e) { URL.revokeObjectURL(url); toast('この写真は読み込めませんでした。JPEGかPNGの写真で試してください。'); return; }
+ let ex = {}; try { ex = exif(await f.arrayBuffer()); } catch (e) {}
+ const now = Date.now(), fresh = ex.time ? Math.abs(now - ex.time) < 20 * 60e3 : now - (f.lastModified || 0) < 5 * 60e3;
+ rec = {id: null, ts: null, img: cut(im, 320, true).toDataURL('image/jpeg', .72), style: '', here: null, cand: null, cands: null, map: null, fresh, touched: new Set(), oldSid: null, mode: cfg().mode, parts: {}, v: 0, vd: null};
+ URL.revokeObjectURL(url);
+ if (num(ex.lat)) rec.here = {lat: ex.lat, lng: ex.lng, acc: 30, src: 'photo'};
+ fillRec({title: '一杯を記録', date: ex.date});
+ dRec.showModal();
+ const tk = rec;
+ Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
+ if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await here(); if (rec !== tk) return; tk.here = {...h, src: 'live'}; } catch (e) { if (rec !== tk) return; st(geoErr(e)); locUI(); return; } }
+ if (tk.here) findNear(tk); else st('写真に位置情報がありません。お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。');
+}
+async function findNear(tk) {
+ if (rec !== tk || !tk.here) return; locUI(); st('近くのラーメン店を探しています', true);
+ const mine = [...S.shops.values()].filter(s => num(s.lat)).map(s => ({name: s.name, lat: s.lat, lng: s.lng, osm: s.osm || '', mine: true, d: km(s, tk.here)})).filter(x => x.d < 0.3).sort((a, b) => a.d - b.d);
+ let osm = []; let failed = false;
+ try { osm = await osmNear(tk.here); } catch (e) { failed = true; }
+ if (rec !== tk) return;
+ const names = new Set(mine.map(x => nm(x.name)));
+ tk.cands = [...mine, ...osm.filter(x => !names.has(nm(x.name)))].slice(0, 8);
+ if (!tk.cands.length) st(failed ? 'お店の検索が混み合っています。店名を入れるか、少し待って「今いる場所で探す」をもう一度押してください。' : '近くにラーメン店が見つかりませんでした。店名を入れてください。');
+ else { st(`近くのお店が${tk.cands.length}軒見つかりました。違っていたら選び直してください。`); if (!tk.touched.has('shop') && !$('#rShop').value.trim() && tk.cands[0].d < 0.12) pickCand(0); }
+ candUI(); locUI();
+}
+function candUI() { const c = rec && rec.cands, el = $('#rCand'); if (!c || !c.length) { el.innerHTML = ''; return; } const cur = nm($('#rShop').value); el.innerHTML = '<span class="cl">近くのお店</span>' + c.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${cur === nm(x.name)}">${esc(x.name)}<small>${x.mine ? '記録済み · ' : ''}${Math.round(x.d * 1000)}m</small></button>`).join(''); }
+function pickCand(i) { const x = rec && rec.cands && rec.cands[i]; if (!x) return; $('#rShop').value = x.name; rec.cand = x; rec.map = null; autoStyle(); candUI(); locUI(); }
+$('#rCand').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickCand(+b.dataset.i); };
+function autoStyle() { if (!rec || rec.touched.has('style')) return; const g = guess($('#rDish').value) || guess($('#rShop').value); if (g && g !== rec.style) { rec.style = g; styUI(); $('#rGuess').textContent = '品名や店名から推測しました'; } }
+function fillRec(o) { $('#rT').textContent = o.title; $('#rShop').value = o.shop || ''; $('#rDish').value = o.dish || ''; $('#rSc').value = o.score || 80; $('#rScV').textContent = $('#rSc').value; $('#rDate').value = o.date || today(); $('#rMemo').value = o.memo || ''; $('#rDel').hidden = !o.del; $('#rGuess').textContent = ''; st(''); styUI(); candUI(); locUI(); scUI(); }
+function shopLoc() {
+ if (!rec) return null; const name = $('#rShop').value;
+ if (rec.map) return {...rec.map, src: 'map'};
+ const c = rec.cand && nm(rec.cand.name) === nm(name) ? rec.cand : null; if (c) return {lat: c.lat, lng: c.lng, src: c.mine ? 'mine' : 'osm'};
+ const s = byName(name); if (s && num(s.lat)) return {lat: s.lat, lng: s.lng, src: 'mine'};
+ if (rec.here) return {lat: rec.here.lat, lng: rec.here.lng, src: rec.here.src};
+ return null;
+}
+function verified() { if (!rec || !rec.here) return null; const L0 = shopLoc(); if (!L0 || !['osm', 'mine'].includes(L0.src)) return null; if (!(rec.here.src === 'photo' || (rec.here.src === 'live' && rec.fresh))) return null; const d = km(rec.here, L0) * 1000; return d <= 150 + Math.min(rec.here.acc || 0, 100) ? Math.round(d) : null; }
+function locUI() {
+ if (!rec) return; const L0 = shopLoc();
+ const t = L0 ? {map: '地図で選んだ場所', osm: 'OpenStreetMapにあるお店の場所', mine: '記録済みのお店の場所', live: '今いる場所', photo: '写真の位置情報'}[L0.src] : 'まだ決まっていません';
+ const id = L0 && atlas ? muniOf(L0.lat, L0.lng) : '', w = id ? [prefOf(id), nameOf(id, names)].filter(Boolean).join(' ') : '';
+ $('#rLoc').textContent = (w ? w + ' · ' : '') + t; $('#rPick').textContent = L0 ? '地図で直す' : '地図で選ぶ';
+ const v = verified(), p = $('#rVer');
+ if (v != null) { p.hidden = false; p.className = 'ver'; p.textContent = `実食認証：お店から約${v}mの場所で撮った写真です`; }
+ else if (rec.id && rec.v) { p.hidden = false; p.className = 'ver'; p.textContent = '実食認証ずみの記録です'; }
+ else if (rec.here && L0 && ['osm', 'mine'].includes(L0.src)) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：撮った場所とお店が離れているか、前に撮った写真です'; }
+ else p.hidden = true;
+}
+$('#rHere').onclick = async () => { const tk = rec; if (!tk) return; st('今いる場所を調べています', true); try { const h = await here(); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.map = null; findNear(tk); } catch (e) { if (rec === tk) st(geoErr(e)); } };
+const curParts = () => cfg().items.filter(i => rec.parts[i.k]).map(i => ({k: i.k, n: i.n, w: i.w, v: rec.parts[i.k]}));
+function scUI() {
+ if (!rec) return; const c = cfg(), it = rec.mode === 'items';
+ $$('#rMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === rec.mode)); $('#rSc').hidden = it; $('#rItems').hidden = !it;
+ if (it) { $('#rItems').innerHTML = c.items.map(i => { const v = rec.parts[i.k] || 0; return `<div class="it"><span>${esc(i.n)}${i.w > 1 ? ` <small>×${i.w}</small>` : ''}</span><div class="stars" data-k="${esc(i.k)}">${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" aria-pressed="${n <= v}" aria-label="${esc(i.n)} ★${n}">★</button>`).join('')}</div></div>`; }).join(''); const ps = curParts(); $('#rScV').textContent = ps.length ? calc(ps) : '—'; }
+ else $('#rScV').textContent = $('#rSc').value;
+}
+$('#rMode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b || !rec) return; if (b.dataset.m === 'simple' && rec.mode === 'items') { const ps = curParts(); if (ps.length) $('#rSc').value = calc(ps); } rec.mode = b.dataset.m; scUI(); };
+$('#rItems').onclick = e => { const b = e.target.closest('[data-v]'); if (!b || !rec) return; const k = b.parentElement.dataset.k, v = +b.dataset.v; rec.parts[k] = rec.parts[k] === v ? 0 : v; scUI(); };
+$('#rCfg').onclick = () => openCfg();
+function styUI() { $('#rSty').innerHTML = STY.map(([n, c]) => `<button type="button" class="chip" data-s="${n}" aria-pressed="${rec.style === n}" style="--c:${c}"><i></i>${n}</button>`).join(''); $('#rPh').innerHTML = okImg(rec.img) ? `<img src="${rec.img}" alt="">` : bowl(rec.style, 112); }
+$('#rSty').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; rec.style = b.dataset.s; rec.touched.add('style'); $('#rGuess').textContent = ''; styUI(); };
+$('#rShop').oninput = () => { rec.touched.add('shop'); autoStyle(); candUI(); locUI(); };
+$('#rDish').oninput = () => { rec.touched.add('dish'); autoStyle(); };
+$('#rSc').oninput = e => { $('#rScV').textContent = e.target.value; };
+$('#rX').onclick = $('#rNo').onclick = () => { dRec.close(); rec = null; };
+dRec.addEventListener('cancel', () => { rec = null; });
+$('#rPick').onclick = () => { const r = rec, L0 = shopLoc(); dRec.close(); startPick(L0, p => { rec = r; r.map = p; dRec.showModal(); locUI(); }, () => { rec = r; dRec.showModal(); }); };
+$('#fRec').onsubmit = e => { e.preventDefault(); save(); };
+function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null}; fillRec({title: '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
+async function save() {
+ const r = rec; if (!r) return; const name = $('#rShop').value.trim(); if (!name) { $('#rShop').focus(); return; }
+ let score = +$('#rSc').value || 80, parts = []; if (r.mode === 'items') { parts = curParts(); if (!parts.length) { toast('どれか1つの項目に★をつけてください'); return; } score = calc(parts); }
+ const L0 = shopLoc(), v = verified(), osm = r.cand && nm(r.cand.name) === nm(name) && r.cand.osm ? r.cand.osm : '';
+ const old = (osm && [...S.shops.values()].find(s => s.osm === osm)) || byName(name);
+ const s = old ? {...old} : {id: nid(), name, lat: null, lng: null, pref: '', area: '', muni: '', osm: '', ts: Date.now()}; const was = JSON.stringify(s);
+ if (L0 && (L0.src === 'map' || !num(s.lat) || (L0.src === 'osm' && !s.osm)) && (s.lat !== L0.lat || s.lng !== L0.lng)) Object.assign(s, {lat: L0.lat, lng: L0.lng, muni: '', pref: '', area: ''});
+ if (osm && !s.osm) s.osm = osm;
+ const b = {id: r.id || nid(), sid: s.id, dish: $('#rDish').value.trim().slice(0, 60), style: r.style || 'その他', score, parts, memo: $('#rMemo').value.trim().slice(0, 200), date: $('#rDate').value || today(), img: r.img || '', ts: r.ts || Date.now(), v: v != null ? 1 : (r.v || 0), vd: v != null ? v : (r.vd ?? null)};
+ dRec.close(); rec = null;
+ if (!S.meta.started) { await saveMeta({started: true}); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} }
+ if (!old || JSON.stringify(s) !== was) await put('shops', s);
+ await put('bowls', b);
+ if (r.oldSid && r.oldSid !== s.id && ![...S.bowls.values()].some(x => x.sid === r.oldSid)) await del('shops', r.oldSid);
+ sel = s.id; fq = ''; $('#q').value = ''; fS.clear(); toMap(num(s.lat) ? () => centerOn(s, 16) : null);
+ toast(num(s.lat) ? `「${name}」を記録しました${b.v && !r.id ? '（実食認証つき）' : ''}` : `「${name}」を記録しました。場所はお店のカードから決められます`);
+ enrich();
+}
+$('#rDel').onclick = async () => {
+ const id = rec && rec.id; if (!id) return; if (!await conf('この一杯の記録を消しますか？')) return; const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid); dRec.close(); rec = null;
+ await del('bowls', id); const gone = ![...S.bowls.values()].some(x => x.sid === b.sid); if (gone) await del('shops', b.sid);
+ toast('消しました', async () => { if (gone && s) await put('shops', s); await put('bowls', b); });
+};
+
+/* ---------- 採点のしかた ---------- */
+const dSc = $('#dSc'); let scD = null;
+function openCfg() { const c = cfg(); scD = {mode: c.mode, items: c.items.map(i => ({...i}))}; scDraw(); dSc.showModal(); }
+function scDraw() {
+ $('#scPre').innerHTML = PRE.map(([n, a], i) => `<button type="button" class="chip" data-p="${i}">${n}<small>${a.join('・')}</small></button>`).join('');
+ $('#scItems').innerHTML = scD.items.map((i, n) => `<div class="sci" data-n="${n}"><input value="${esc(i.n)}" maxlength="12" placeholder="項目名" aria-label="項目名"><select aria-label="重み">${[[1,'ふつう'],[2,'重視 ×2'],[3,'最重視 ×3']].map(([v, t]) => `<option value="${v}"${i.w === v ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" class="x" data-del aria-label="${esc(i.n)}を消す">×</button></div>`).join('');
+ $('#scAdd').hidden = scD.items.length >= 6; $$('#scMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === scD.mode));
+}
+$('#scItems').oninput = e => { const row = e.target.closest('.sci'); if (!row) return; const it = scD.items[+row.dataset.n]; if (e.target.tagName === 'INPUT') it.n = e.target.value; else it.w = +e.target.value; };
+$('#scItems').onclick = e => { const d = e.target.closest('[data-del]'); if (!d) return; if (scD.items.length <= 1) { toast('項目は1つ以上必要です'); return; } scD.items.splice(+d.closest('.sci').dataset.n, 1); scDraw(); };
+$('#scAdd').onclick = () => { scD.items.push({k: nid(), n: '', w: 1}); scDraw(); const ins = $$('#scItems input'); ins[ins.length - 1].focus(); };
+$('#scPre').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; scD.items = PRE[+b.dataset.p][1].map(n => { const o = scD.items.find(i => i.n === n) || cfg().items.find(i => i.n === n) || DEF_SC.items.find(i => i.n === n); return {k: o ? o.k : nid(), n, w: o ? o.w : 1}; }); scDraw(); };
+$('#scMode').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { scD.mode = b.dataset.m; scDraw(); } };
+$('#scX').onclick = $('#scNo').onclick = () => dSc.close();
+$('#fSc').onsubmit = async e => {
+ e.preventDefault(); const items = scD.items.map(i => ({k: i.k, n: String(i.n).trim().slice(0, 12), w: i.w})).filter(i => i.n); if (!items.length) { toast('項目の名前を入れてください'); return; }
+ const seen = new Set(); if (items.some(i => seen.has(i.n) || !seen.add(i.n))) { toast('同じ名前の項目があります'); return; }
+ dSc.close(); await saveMeta({sc: {mode: scD.mode, items}}); scUI(); render(); toast('採点のしかたを保存しました');
+};
+
+/* ---------- ランキング ---------- */
+const rkItem = () => rkK ? cfg().items.find(i => i.k === rkK) || null : null;
+function rkVal(b) { if (!rkK) return b.score; const p = okParts(b), x = p && p.find(q => q.k === rkK); return x ? +x.v : -1; }
+function renderRank() {
+ const s0 = rkS, c = cfg(); if (rkK && !rkItem()) rkK = ''; const ki = rkItem();
+ RK = A.filter(s => !s0 || s.styles.has(s0)).map(s => { const bs = (s0 ? s.bowls.filter(b => b.style === s0) : s.bowls).filter(b => rkVal(b) >= 0); if (!bs.length) return null; const b = bs.reduce((a, b) => rkVal(b) > rkVal(a) || rkVal(b) === rkVal(a) && b.score > a.score ? b : a); return {s, b, v: rkVal(b), n: bs.length}; }).filter(Boolean).sort((a, b) => b.v - a.v || b.b.score - a.b.score || b.n - a.n);
+ $('#rkBy').hidden = !A.some(s => s.bowls.some(okParts));
+ $('#rkBy').innerHTML = `<span class="cl">並べ方</span><button class="chip" type="button" data-k="" aria-pressed="${!rkK}">総合点</button>` + c.items.map(i => `<button class="chip" type="button" data-k="${esc(i.k)}" aria-pressed="${rkK === i.k}">${esc(i.n)}</button>`).join('');
+ $('#rchips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!s0}">すべて</button>` + STY.filter(([n]) => A.some(s => s.styles.has(n))).map(([n, cc]) => `<button class="chip" type="button" data-s="${n}" aria-pressed="${s0 === n}" style="--c:${cc}"><i></i>${n}</button>`).join('');
+ const t = `わたしの${s0 || 'ラーメン'}ランキング${ki ? `（${ki.n}部門）` : ''}`; $('#rkH').textContent = t; if (!rkEdited) $('#rkT').value = t;
+ $('#rank').innerHTML = RK.map((r, i) => `<li><button type="button" data-sid="${esc(r.s.id)}"><span class="no">${i + 1}</span>${th(r.b, 60)}<span class="tx"><b>${esc(r.s.name)}${vb(r.b)}</b><small>${esc(r.b.dish)}</small><small>${esc(where(r.s))}${r.n > 1 ? ' · ' + r.n + '杯' : ''}${ki ? ' · 総合' + (r.b.score | 0) + '点' : ''}</small></span><em>${ki ? `${r.v}<small>/5</small>` : `${r.b.score | 0}<small>点</small>`}</em></button></li>`).join('') || `<li class="empty">${ki ? `「${esc(ki.n)}」に★をつけた記録はまだありません。` : s0 ? s0 + 'の記録はまだありません。' : 'まだ記録がありません。'}</li>`;
+}
+$('#rchips').onclick = e => { const b = e.target.closest('.chip'); if (b) { rkS = b.dataset.s; render(); } };
+$('#rkBy').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { rkK = b.dataset.k; render(); } };
+$('#rkCfg').onclick = () => openCfg();
+$('#rank').onclick = e => { const b = e.target.closest('[data-sid]'); if (b) selShop(b.dataset.sid); };
+$('#rkT').oninput = () => { rkEdited = true; };
+const rkTitle = () => $('#rkT').value.trim() || $('#rkH').textContent;
+const rkLine = (r, i) => `${i + 1}位 ${r.s.name}（${where(r.s) || '場所未設定'}）${r.b.dish ? ' ' + r.b.dish : ''} ${rkItem() ? `${rkItem().n}★${r.v}（総合${r.b.score}点）` : r.b.score + '点'}`;
+$('#copyRk').onclick = () => { if (!RK.length) { toast('まだランキングがありません'); return; } copy(`【${rkTitle()}】\n` + RK.slice(0, 10).map(rkLine).join('\n') + `\n${APP_URL}`); };
+function copy(t, msg) { const fb = () => { $('#cpT').value = t; $('#dCopy').showModal(); $('#cpT').select(); }; try { navigator.clipboard.writeText(t).then(() => toast(msg || 'コピーしました。LINEやSNSに貼り付けられます。'), fb); } catch (e) { fb(); } }
+
+/* リンクで共有：ランキングをURLの中に詰める（サーバーなし） */
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function zz(u8, on) { const cs = on ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw'); return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer()); }
+async function pack(o) { const u = new TextEncoder().encode(JSON.stringify(o)); if (window.CompressionStream) { try { return 'z' + b64u(await zz(u, true)); } catch (e) {} } return 'j' + b64u(u); }
+async function unpack(t) { if (t.length > 30000) throw 0; const u = unb64u(t.slice(1)); const raw0 = t[0] === 'z' ? await zz(u, false) : t[0] === 'j' ? u : null; if (!raw0) throw 0; return JSON.parse(new TextDecoder().decode(raw0)); }
+function cleanView(o) {
+ if (!o || typeof o !== 'object' || !Array.isArray(o.i)) throw 0;
+ const i = o.i.slice(0, 30).filter(Array.isArray).map((x, k) => { const lat = +x[5], lng = +x[6], okl = inJp(lat, lng); return {r: k + 1, n: str(x[0], 60), d: str(x[1], 60), s: SC[x[2]] ? x[2] : 'その他', sc: Math.max(0, Math.min(100, +x[3] || 0)) | 0, ar: str(x[4], 40), lat: okl ? lat : null, lng: okl ? lng : null, v: x[7] ? 1 : 0}; }).filter(x => x.n);
+ if (!i.length) throw 0; return {t: str(o.t || 'ラーメンランキング', 40), i};
+}
+$('#linkRk').onclick = async () => {
+ if (!RK.length) { toast('まだランキングがありません'); return; }
+ const t = rkTitle(), code = await pack({t, i: RK.slice(0, 20).map(r => [r.s.name, r.b.dish, r.b.style, r.b.score, where(r.s), num(r.s.lat) ? +r.s.lat.toFixed(5) : null, num(r.s.lng) ? +r.s.lng.toFixed(5) : null, r.b.v ? 1 : 0])});
+ const url = APP_URL + '#r=' + code;
+ if (navigator.share) { try { await navigator.share({title: t, text: `【${t}】`, url}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+ copy(url, 'リンクをコピーしました。LINEやSNSに貼り付けられます。');
+};
+
+/* 送られてきたランキング */
+function renderView() {
+ if (!view) return; $('#vwT').textContent = view.t;
+ $('#vwList').innerHTML = view.i.map(i => `<li><div class="rr"><span class="no">${i.r}</span>${bowl(i.s, 60)}<span class="tx"><b>${esc(i.n)}${i.v ? '<i class="vb">実食</i>' : ''}</b><small>${esc(i.d)}</small><small>${esc(i.s)}${i.ar ? ' · ' + esc(i.ar) : ''}</small></span><em>${i.sc}<small>点</small></em></div></li>`).join('');
+ const saved = (S.meta.got || []).some(g => g.t === view.t && JSON.stringify(g.i) === JSON.stringify(view.i)); $('#vwSave').disabled = saved; $('#vwSave').textContent = saved ? '保存ずみ' : '保存しておく';
+}
+$('#vwMap').onclick = () => { if (!view) return; ov = view; toMap(() => { const P = view.i.filter(i => num(i.lat)).map(i => [i.lat, i.lng]); if (P.length) fitPts(P); else toast('このランキングには場所の入ったお店がありません'); }); };
+$('#vwSave').onclick = async () => { if (!view) return; await saveMeta({got: [{id: nid(), at: Date.now(), t: view.t, i: view.i}, ...(S.meta.got || [])].slice(0, 20)}); render(); toast('保存しました。ランキング画面の下から見られます'); };
+$('#vwGo').onclick = () => { go('map'); $('#shoot').click(); };
+function renderGot() { const g = Array.isArray(S.meta.got) ? S.meta.got : []; $('#gotBox').hidden = !g.length; $('#got').innerHTML = g.map(x => `<li><button type="button" data-g="${esc(x.id)}"><span class="tx"><b>${esc(x.t)}</b><small>${x.i.length}軒 · ${esc(x.i.slice(0, 3).map(i => i.n).join('、'))}</small></span></button></li>`).join(''); }
+$('#got').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = (S.meta.got || []).find(x => x.id === b.dataset.g); if (g) { try { view = cleanView({t: g.t, i: g.i.map(i => [i.n, i.d, i.s, i.sc, i.ar, i.lat, i.lng, i.v])}); go('view'); } catch (e) {} } };
+
+/* ---------- 画像づくり ---------- */
+async function fontsReady(txt) { try { await Promise.all([document.fonts.load('400 60px "Dela Gothic One"', txt), document.fonts.load('700 40px "Zen Kaku Gothic New"', txt), document.fonts.load('400 28px "Zen Kaku Gothic New"', txt)]); } catch (e) {} }
+const fitTx = (ctx, t, w) => { t = String(t); if (ctx.measureText(t).width <= w) return t; while (t.length > 1 && ctx.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
+const FONT_D = '"Dela Gothic One", sans-serif', FONT_G = '"Zen Kaku Gothic New", sans-serif';
+function frame(ctx, W, H, title, sub) {
+ ctx.fillStyle = '#fbf7f0'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#c8161d'; ctx.fillRect(0, 0, W, 230);
+ ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+ ctx.font = `400 60px ${FONT_D}`; ctx.fillText(fitTx(ctx, title, W - 120), 60, 120);
+ ctx.font = `400 30px ${FONT_G}`; ctx.fillText(fitTx(ctx, sub, W - 120), 60, 178);
+ ctx.fillStyle = '#c8161d'; ctx.font = `400 34px ${FONT_D}`; ctx.fillText('ラーメン地図', 60, H - 56);
+ ctx.fillStyle = '#6b645c'; ctx.font = `400 22px ${FONT_G}`; ctx.textAlign = 'right'; ctx.fillText(fitTx(ctx, APP_URL.replace(/^https?:\/\//, ''), W - 460), W - 60, H - 60); ctx.textAlign = 'left';
+}
+async function rankImage() {
+ const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
+ const rows = RK.slice(0, 8), ki = rkItem(), title = rkTitle(), sub = `${A.length}軒・${A.reduce((n, s) => n + s.bowls.length, 0)}杯の中から　自分で決めた採点で`;
+ await fontsReady(title + sub + rows.map(r => r.s.name + r.b.dish + where(r.s)).join('') + '0123456789点位ラーメン地図/5…・実食');
+ frame(ctx, W, H, title, sub);
+ const y0 = 262, rh = 126;
+ for (let i = 0; i < rows.length; i++) {
+  const r = rows[i], y = y0 + i * rh, cy = y + rh / 2;
+  if (i) { ctx.strokeStyle = '#e6e1d9'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke(); }
+  ctx.fillStyle = i < 3 ? '#c8161d' : '#8a8178'; ctx.font = `400 56px ${FONT_D}`; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), 100, cy + 20); ctx.textAlign = 'left';
+  ctx.save(); ctx.beginPath(); ctx.arc(200, cy, 46, 0, Math.PI * 2); ctx.closePath(); ctx.fillStyle = col(r.b.style); ctx.fill(); ctx.clip();
+  if (okImg(r.b.img)) { try { const im = await loadImg(r.b.img); const m = Math.min(im.width, im.height); ctx.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 154, cy - 46, 92, 92); } catch (e) {} }
+  ctx.restore(); ctx.lineWidth = 5; ctx.strokeStyle = '#161412'; ctx.beginPath(); ctx.arc(200, cy, 46, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#161412'; ctx.font = `700 38px ${FONT_G}`; ctx.fillText(fitTx(ctx, r.s.name, 560), 272, cy - 6);
+  ctx.fillStyle = '#6b645c'; ctx.font = `400 25px ${FONT_G}`; ctx.fillText(fitTx(ctx, [r.b.dish, where(r.s), r.b.v ? '実食' : ''].filter(Boolean).join('・'), 560), 272, cy + 34);
+  const sc = ki ? String(r.v) : String(r.b.score | 0), unit = ki ? '/5' : '点';
+  ctx.font = `700 26px ${FONT_G}`; const uw = ctx.measureText(unit).width; ctx.fillStyle = '#6b645c'; ctx.fillText(unit, W - 60 - uw, cy + 18);
+  ctx.font = `400 58px ${FONT_D}`; ctx.fillStyle = '#c8161d'; ctx.textAlign = 'right'; ctx.fillText(sc, W - 66 - uw, cy + 20); ctx.textAlign = 'left';
+ }
+ if (!rows.length) { ctx.fillStyle = '#6b645c'; ctx.font = `400 34px ${FONT_G}`; ctx.fillText('まだ記録がありません', 60, 340); }
+ return c;
+}
+let imBlob = null, imUrl = '', imName = '';
+async function showImage(c, title, file) {
+ imBlob = await new Promise(r => c.toBlob(r, 'image/png')); if (!imBlob) { toast('画像を作れませんでした'); return; }
+ if (imUrl) URL.revokeObjectURL(imUrl); imUrl = URL.createObjectURL(imBlob); imName = file;
+ $('#imT').textContent = title; $('#imP').src = imUrl; $('#imDl').href = imUrl; $('#imDl').download = file;
+ const f = new File([imBlob], file, {type: 'image/png'}); $('#imSh').hidden = !(navigator.canShare && navigator.canShare({files: [f]}));
+ $('#dImg').showModal();
+}
+$('#imSh').onclick = async () => { if (!imBlob) return; try { await navigator.share({files: [new File([imBlob], imName, {type: 'image/png'})]}); } catch (e) { if (!e || e.name !== 'AbortError') toast('共有できませんでした。「画像を保存」から保存してください。'); } };
+$('#imgRk').onclick = async () => { if (!RK.length) { toast('まだランキングがありません'); return; } const b = $('#imgRk'); b.disabled = true; try { await showImage(await rankImage(), 'ランキング画像', 'ramen-ranking.png'); } catch (e) { toast('画像を作れませんでした'); } b.disabled = false; };
+
+/* ---------- 制覇 ---------- */
+let stCodes = new Set(), stPrefs = new Set();
+function visit() {
+ stCodes = new Set(); stPrefs = new Set();
+ for (const s of A) { let c = s.muni && s.muni !== '-' ? s.muni : ''; if (!c && atlas && num(s.lat)) { c = muniOf(s.lat, s.lng); if (demo) s.muni = c; } if (c) { stCodes.add(c); stPrefs.add(prefOf(c)); } else if (s.pref) stPrefs.add(s.pref); }
+}
+function smBox() {
+ if (smZ === 'jp' || !stCodes.size || !atlas) return atlas ? atlas.jp : [0, 0, 1000, 1000];
+ let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const c of stCodes) { const m = atlas.byId.get(c); if (!m) continue; x0 = Math.min(x0, m.bb[0]); y0 = Math.min(y0, m.bb[1]); x1 = Math.max(x1, m.bb[2]); y1 = Math.max(y1, m.bb[3]); }
+ if (x0 > x1) return atlas ? atlas.jp : [0, 0, 1000, 1000]; const w = Math.max(x1 - x0, 24), h = Math.max(y1 - y0, 24), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, k = 1.35; return [cx - w * k / 2, cy - h * k / 2, w * k, h * k];
+}
+const visitedC = () => [...stCodes].map(c => atlas.byId.get(c)).filter(Boolean).map(m => [(m.bb[0] + m.bb[2]) / 2, (m.bb[1] + m.bb[3]) / 2]);
+const visitedD = () => [...stCodes].map(c => atlas.byId.get(c)).filter(Boolean).map(m => atlas.dOf(m.g)).join('');
+function renderStats() {
+ if (curSec !== 'stats') return; visit();
+ const bowls = A.reduce((n, s) => n + s.bowls.length, 0), ver = A.reduce((n, s) => n + s.bowls.filter(b => b.v).length, 0);
+ $('#stats').innerHTML = [[bowls, '杯', '食べた杯数'], [A.length, '軒', 'お店'], [ver, '杯', '実食認証'], [stPrefs.size, '/47', '都道府県'], [stCodes.size, '', '市区町村']].map(([n, u, l]) => `<div class="stat"><b>${n}<small>${u}</small></b><span>${l}</span></div>`).join('');
+ $('#prefs').textContent = PREF.filter(p => stPrefs.has(p)).join('・') || 'まだありません';
+ $$('#smZ button').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === smZ));
+ if (!atlas) { $('#smap').innerHTML = '<p class="mut">地図を読み込んでいます…</p>'; loadAtlas().then(() => render()).catch(() => { $('#smap').innerHTML = '<p class="mut">地図を読み込めませんでした。通信を確かめてください。</p>'; }); return; }
+ const v = smBox(), sw = v[2] / 600;
+ $('#smap').innerHTML = `<svg viewBox="${v.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="制覇マップ：${stCodes.size}市区町村"><path class="ld" stroke-width="${sw}" d="${atlas.land}"/><path class="vs" stroke-width="${sw * .6}" d="${visitedD()}"/><path class="pf" stroke-width="${sw * 1.2}" d="${atlas.pref}"/>${v[2] > 200 ? visitedC().map(([x, y]) => `<circle class="vd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(sw * 6).toFixed(2)}" stroke-width="${(sw * 1.5).toFixed(2)}"/>`).join('') : ''}</svg>`;
+}
+$('#smZ').onclick = e => { const b = e.target.closest('[data-z]'); if (b) { smZ = b.dataset.z; render(); } };
+async function mapImage() {
+ await loadAtlas(); visit();
+ const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
+ const bowls = A.reduce((n, s) => n + s.bowls.length, 0), title = 'ラーメン制覇マップ', sub = `${stPrefs.size}都道府県・${stCodes.size}市区町村・${bowls}杯`;
+ await fontsReady(title + sub + 'ラーメン地図');
+ frame(ctx, W, H, title, sub);
+ const v = smBox(), bx = 60, by = 262, bw = W - 120, bh = H - 262 - 130, k = Math.min(bw / v[2], bh / v[3]), ox = bx + (bw - v[2] * k) / 2 - v[0] * k, oy = by + (bh - v[3] * k) / 2 - v[1] * k;
+ ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip(); ctx.setTransform(k, 0, 0, k, ox, oy);
+ ctx.lineWidth = 1.5 / k; ctx.fillStyle = '#ebe5dc'; ctx.strokeStyle = '#bfb5a6'; const land = new Path2D(atlas.land); ctx.fill(land); ctx.stroke(land);
+ const vd = visitedD(); if (vd) { const p = new Path2D(vd); ctx.fillStyle = '#c8161d'; ctx.strokeStyle = '#c8161d'; ctx.lineWidth = 1 / k; ctx.fill(p); ctx.stroke(p); }
+ ctx.strokeStyle = '#a99e8e'; ctx.lineWidth = 2 / k; ctx.stroke(new Path2D(atlas.pref));
+ if (v[2] > 200) for (const [x, y] of visitedC()) { ctx.beginPath(); ctx.arc(x, y, 11 / k, 0, Math.PI * 2); ctx.fillStyle = '#c8161d'; ctx.fill(); ctx.lineWidth = 3 / k; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+ ctx.restore();
+ return c;
+}
+$('#imgMap').onclick = async () => { const b = $('#imgMap'); b.disabled = true; try { await showImage(await mapImage(), '制覇マップの画像', 'ramen-seiha.png'); } catch (e) { toast('画像を作れませんでした。通信を確かめてください。'); } b.disabled = false; };
+
+/* ---------- バックアップ ---------- */
+$('#exp').onclick = () => {
+ if (!S.bowls.size) { toast('まだ記録がありません'); return; }
+ const data = {app: 'ramen-map', v: 1, at: new Date().toISOString(), shops: [...S.shops.values()], bowls: [...S.bowls.values()], meta: {sc: S.meta.sc || null}};
+ const u = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = `ramen-map-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+ toast('書き出しました。ファイルを安全な場所に保存してください。');
+};
+$('#imp').onclick = () => { $('#impF').value = ''; $('#impF').click(); };
+const cleanShop = s => s && typeof s.id === 'string' && s.name ? {id: str(s.id, 40), name: str(s.name, 60), lat: inJp(s.lat, s.lng) ? s.lat : null, lng: inJp(s.lat, s.lng) ? s.lng : null, pref: PREF.includes(s.pref) ? s.pref : '', area: str(s.area, 30), muni: /^\d{5}$|^-$/.test(s.muni || '') ? s.muni : '', osm: /^(node|way|relation)\/\d+$/.test(s.osm || '') ? s.osm : '', ts: num(s.ts) ? s.ts : Date.now()} : null;
+const cleanBowl = b => b && typeof b.id === 'string' && typeof b.sid === 'string' ? {id: str(b.id, 40), sid: str(b.sid, 40), dish: str(b.dish, 60), style: SC[b.style] ? b.style : 'その他', score: Math.max(0, Math.min(100, +b.score || 0)) | 0, parts: Array.isArray(b.parts) ? b.parts.slice(0, 6).filter(p => p && p.k).map(p => ({k: str(p.k, 40), n: str(p.n, 12), w: [1,2,3].includes(+p.w) ? +p.w : 1, v: Math.max(1, Math.min(5, +p.v || 1)) | 0})) : [], memo: str(b.memo, 200), date: /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : today(), img: okImg(b.img) ? b.img : '', ts: num(b.ts) ? b.ts : Date.now(), v: b.v ? 1 : 0, vd: num(b.vd) ? b.vd : null} : null;
+$('#impF').onchange = async () => {
+ const f = $('#impF').files[0]; if (!f) return;
+ try {
+  const o = JSON.parse(await f.text()); if (!o || o.app !== 'ramen-map' || !Array.isArray(o.shops) || !Array.isArray(o.bowls)) throw 0;
+  const sh = o.shops.map(cleanShop).filter(Boolean), ids = new Set([...sh.map(s => s.id), ...S.shops.keys()]), bw = o.bowls.map(cleanBowl).filter(b => b && ids.has(b.sid));
+  if (!await conf(`${bw.length}杯の記録を読み込みますか？ 同じ記録は上書きされます。`, '読み込む')) return;
+  for (const s of sh) await put('shops', s); for (const b of bw) await put('bowls', b);
+  if (!S.meta.sc && o.meta && o.meta.sc) await saveMeta({sc: o.meta.sc});
+  if (!S.meta.started) await saveMeta({started: true});
+  render(); toast(`${bw.length}杯を読み込みました`); enrich();
+ } catch (e) { toast('このファイルは読み込めませんでした。書き出したファイルか確かめてください。'); }
+};
+
+/* ---------- 通知・確認 ---------- */
+let tT = 0, tU = null;
+function toast(m, u) { $('#tMsg').textContent = m; tU = u || null; $('#tUndo').hidden = !u; $('#toast').hidden = false; clearTimeout(tT); tT = setTimeout(() => { $('#toast').hidden = true; tU = null; }, u ? 6000 : 3800); }
+$('#tUndo').onclick = () => { const f = tU; $('#toast').hidden = true; tU = null; if (f) f(); };
+function conf(msg, ok) { return new Promise(r => { const d = $('#dConf'); $('#cfM').textContent = msg; $('#cfOk').textContent = ok || '消す'; d.returnValue = ''; d.onclose = () => r(d.returnValue === 'ok'); d.showModal(); }); }
+$('#hideDemo').onclick = async () => { await saveMeta({started: true}); render(); fitPts([]); };
+$('#firstOk').onclick = async () => { await saveMeta({firstOk: true}); render(); };
+
+/* ---------- 画面の切り替え ---------- */
+const SECS = ['map', 'ranking', 'stats', 'view'];
+function show(v) {
+ if (!SECS.includes(v) || (v === 'view' && !view)) v = 'map'; if (pickCb && v !== 'map') endPick(false);
+ curSec = v; SECS.forEach(x => { $('#v-' + x).hidden = x !== v; }); $$('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
+ render();
+ if (v === 'map' && map) requestAnimationFrame(() => { map.invalidateSize(); const f = pendFit; pendFit = null; if (f) { fitted = true; f(); } else if (!fitted && ready) { fitted = true; fitDense(A.filter(match)); } });
+}
+/* 地図の画面に移ってから、地図の大きさが決まったあとで動かす */
+let pendFit = null;
+function toMap(fn) { pendFit = fn || null; go('map'); }
+function go(v) { if (location.hash.slice(1) !== v) location.hash = v; else show(v); }
+async function route() {
+ const h = location.hash.slice(1);
+ if (h.startsWith('r=')) { try { view = cleanView(await unpack(h.slice(2))); show('view'); } catch (e) { toast('ランキングのリンクを読めませんでした'); show('map'); } return; }
+ show(h);
+}
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
+addEventListener('hashchange', route);
+
+/* ---------- はじめに ---------- */
+(async () => {
+ initMap();
+ await store.load(); ready = true;
+ await route();
+ enrich();
+})();
+})();

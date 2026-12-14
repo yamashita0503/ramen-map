@@ -7,6 +7,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const APP_URL = location.origin + location.pathname;
+/* LINEで開いたとき、外のブラウザ（Safari・Chrome）で開かせる印。ほかのブラウザでは何も起きない */
+const SHARE_URL = APP_URL + '?openExternalBrowser=1';
 
 /* ---------- 系統・見た目 ---------- */
 const STY = [['醤油','#6b3416','mcne'],['塩','#e6c15c','cnr'],['味噌','#c26a24','cbn'],['豚骨','#efe3c6','ckn'],['家系','#9c5a22','scpn'],['二郎系','#4a2e18','j'],['煮干し','#857766','cnm'],['鶏白湯','#f0d49a','cnv'],['担々麺','#d43d1a','d'],['つけ麺','#2f2119','tc'],['まぜそば','#b0802e','pny'],['その他','#8a8a8a','cn']];
@@ -197,6 +199,7 @@ async function rmWant(id, quiet) {
 }
 
 function render() {
+ iabUI();
  demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk;
  const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
  $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
@@ -543,7 +546,7 @@ $('#rank').onclick = e => { const b = e.target.closest('[data-sid]'); if (b) sel
 $('#rkT').oninput = () => { rkEdited = true; };
 const rkTitle = () => $('#rkT').value.trim() || $('#rkH').textContent;
 const rkLine = (r, i) => `${i + 1}位 ${r.s.name}（${where(r.s) || '場所未設定'}）${r.b.dish ? ' ' + r.b.dish : ''} ${rkItem() ? `${rkItem().n}★${r.v}（総合${r.b.score}点）` : r.b.score + '点'}`;
-$('#copyRk').onclick = () => { if (!RK.length) { toast('まだランキングがありません'); return; } copy(`【${rkTitle()}】\n` + RK.slice(0, 10).map(rkLine).join('\n') + `\n${APP_URL}`); };
+$('#copyRk').onclick = () => { if (!RK.length) { toast('まだランキングがありません'); return; } copy(`【${rkTitle()}】\n` + RK.slice(0, 10).map(rkLine).join('\n') + `\n${SHARE_URL}`); };
 function copy(t, msg) { const fb = () => { $('#cpT').value = t; $('#dCopy').showModal(); $('#cpT').select(); }; try { navigator.clipboard.writeText(t).then(() => toast(msg || 'コピーしました。LINEやSNSに貼り付けられます。'), fb); } catch (e) { fb(); } }
 
 /* リンクで共有：ランキングをURLの中に詰める（サーバーなし） */
@@ -560,7 +563,7 @@ function cleanView(o) {
 $('#linkRk').onclick = async () => {
  if (!RK.length) { toast('まだランキングがありません'); return; }
  const t = rkTitle(), code = await pack({t, i: RK.slice(0, 20).map(r => [r.s.name, r.b.dish, r.b.style, r.b.score, where(r.s), num(r.s.lat) ? +r.s.lat.toFixed(5) : null, num(r.s.lng) ? +r.s.lng.toFixed(5) : null, r.b.v ? 1 : 0])});
- const url = APP_URL + '#r=' + code;
+ const url = SHARE_URL + '#r=' + code;
  if (navigator.share) { try { await navigator.share({title: t, text: `【${t}】`, url}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
  copy(url, 'リンクをコピーしました。LINEやSNSに貼り付けられます。');
 };
@@ -728,6 +731,18 @@ $('#impF').onchange = async () => {
   render(); toast(`${bw.length}杯を読み込みました`); enrich();
  } catch (e) { toast('このファイルは読み込めませんでした。書き出したファイルか確かめてください。'); }
 };
+
+/* ---------- LINE・インスタの中のブラウザ ----------
+   アプリの中のブラウザは「カメラで撮る」の指定を無視し、記録も Safari・Chrome とは別の場所にたまって消えやすい */
+const UA = navigator.userAgent, IAB = /\bLine\//i.test(UA) ? 'LINE' : /Instagram/i.test(UA) ? 'インスタ' : /FBAN|FBAV|FB_IAB/.test(UA) ? 'Facebook' : '';
+let iabOff = false; try { iabOff = !!sessionStorage.getItem('ramen-map.iab'); } catch (e) {}
+function iabUI() {
+ const p = $('#iab'); p.hidden = !IAB || iabOff; if (p.hidden) return;
+ $('#iabT').textContent = `${IAB}の中で開いています。ここでは「一杯を撮る」でカメラがすぐ開かず、記録も消えやすいです。SafariやChromeで開き直してください。` + (IAB === 'LINE' ? '' : '右上の「…」か「︙」のメニューから、ブラウザで開けます。') + (S.bowls.size ? 'ここで付けた記録は、先に「制覇」画面の「書き出す」で保存し、開き直した先で「読み込む」を押すと移せます。' : '');
+ $('#iabGo').hidden = IAB !== 'LINE';
+}
+$('#iabGo').onclick = () => { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); location.href = u.toString(); };
+$('#iabX').onclick = () => { iabOff = true; try { sessionStorage.setItem('ramen-map.iab', '1'); } catch (e) {} iabUI(); };
 
 /* ---------- 通知・確認 ---------- */
 let tT = 0, tU = null;

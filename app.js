@@ -186,6 +186,7 @@ let map = null, pinLayer = null, ovLayer = null, meMark = null, fitted = false;
 function initMap() {
  if (!window.L) { $('#mapmsg').textContent = '地図を読み込めませんでした。通信を確かめて、開き直してください。'; return; }
  map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.5}).setView([36.4, 137.8], 5);
+ map.attributionControl.setPrefix(false);
  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {minZoom: 5, maxZoom: 18, maxNativeZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> | 店舗 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
  pinLayer = L.layerGroup().addTo(map); ovLayer = L.layerGroup().addTo(map);
  const lo = () => box.classList.toggle('lo', map.getZoom() < 14);
@@ -273,7 +274,15 @@ function firstOk(fns, gap) {
   start();
  });
 }
-const shopOf = (e, t) => { let n = t['name:ja'] || t.name || ''; if (t.branch && !n.includes(t.branch)) n += ' ' + t.branch; return n.trim(); };
+/* 店名は日本語を優先する。英語の名前しかなくても、ブランドの日本語名があればそれを使う（例: Ippudo → 一風堂） */
+const hasJa = s => /[\u3040-\u30ff\u3400-\u9fff]/.test(s || '');
+const shopOf = (e, t) => {
+ let n = t['name:ja'] || t.name || '';
+ if (!hasJa(n) && hasJa(t['brand:ja']) && [t.name, t['name:en'], t.brand, t['brand:en']].some(x => x && nm(x) === nm(n))) n = t['brand:ja'];
+ const b = t['branch:ja'] || (hasJa(t.branch) ? t.branch : '');
+ if (b && !n.includes(b)) n += ' ' + b;
+ return n.trim();
+};
 async function osmNear(ll, rad = 350) {
  const a = `(around:${rad},${ll.lat.toFixed(5)},${ll.lng.toFixed(5)})`, am = '["amenity"~"^(restaurant|fast_food)$"]';
  const q = `[out:json][timeout:15];(nwr${a}${am}["cuisine"~"ramen",i];nwr${a}${am}["name"~"ラーメン|らーめん|らあめん|らぁ麺|拉麺|中華そば|つけ麺|まぜそば|油そば|麺"];);out center 40;`;

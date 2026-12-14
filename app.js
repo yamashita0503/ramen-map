@@ -305,13 +305,13 @@ function fixLoc(id) { const s = S.shops.get(id); if (!s) return; startPick(num(s
 
 /* ---------- 地図で場所を選ぶ ---------- */
 function startPick(ll, cb, cancel) {
- pickCb = {cb, cancel}; box.classList.add('picking'); $('#pickbar').hidden = false; $('#cross').hidden = false; $('#shoot').hidden = true; $('#goQ').value = '';
+ pickCb = {cb, cancel}; box.classList.add('picking'); $('#pickbar').hidden = false; $('#cross').hidden = false; $('#dock').hidden = true; $('#goQ').value = '';
  toMap(() => { if (ll && num(ll.lat)) map.setView([ll.lat, ll.lng], 17, {animate: false}); box.scrollIntoView({block: 'nearest'}); });
 }
 function endPick(ok) {
  const p = pickCb; if (!p) return; const c = map ? map.getCenter() : null;
  if (ok && (!c || !inJp(c.lat, c.lng))) { toast('日本の中で選んでください'); return; }
- pickCb = null; box.classList.remove('picking'); $('#pickbar').hidden = true; $('#cross').hidden = true; $('#shoot').hidden = false; render();
+ pickCb = null; box.classList.remove('picking'); $('#pickbar').hidden = true; $('#cross').hidden = true; $('#dock').hidden = false; render();
  if (ok) p.cb({lat: c.lat, lng: c.lng}); else if (p.cancel) p.cancel();
 }
 $('#pickOk').onclick = () => endPick(true);
@@ -373,7 +373,10 @@ async function osmNear(ll, rad = 350, lim = 8) {
 }
 
 /* ---------- 写真から記録 ---------- */
-$('#shoot').onclick = () => { $('#file').value = ''; $('#file').click(); };
+/* 「一杯を撮る」はカメラを開く。前に撮った写真は「写真から」で選ぶ */
+$('#shoot').onclick = () => { $('#cam').value = ''; $('#cam').click(); };
+$('#pickPh').onclick = () => { $('#file').value = ''; $('#file').click(); };
+$('#cam').onchange = () => { const f = $('#cam').files[0]; if (f) openNew(f); };
 $('#file').onchange = () => { const f = $('#file').files[0]; if (f) openNew(f); };
 function loadImg(src) { return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = src; }); }
 function cut(im, max, sq) { const w = im.naturalWidth, h = im.naturalHeight; let sx = 0, sy = 0, sw = w, sh = h; if (sq) { const m = Math.min(w, h); sx = (w - m) / 2; sy = (h - m) / 2; sw = sh = m; } const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k)); c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }

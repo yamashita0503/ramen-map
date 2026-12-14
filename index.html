@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=3" defer></script>
+<script src="app.js?v=4" defer></script>
 </head>
 <body>
 <header class="head">
@@ -33,6 +33,7 @@
 <main>
  <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、自分の記録に切り替わります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
  <p id="first" class="bar" hidden>記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。<button id="firstOk" class="lk" type="button">わかった</button></p>
+ <p id="pend" class="bar" hidden><span id="pendT"></span><button id="pendGo" class="lk" type="button">採点する</button></p>
 
  <section id="v-map">
   <div class="flt">
@@ -44,6 +45,7 @@
    <div id="cross" hidden></div>
    <p id="mapmsg">地図を読み込んでいます…</p>
    <button id="ovbar" type="button" hidden></button>
+   <button id="nearB" type="button">このあたりのお店をさがす</button>
    <div class="mapctl"><button id="zin" type="button" aria-label="拡大">+</button><button id="zout" type="button" aria-label="縮小">−</button><button id="loc" type="button" aria-label="今いる場所へ移動">現在地</button><button id="fit" type="button">全体</button></div>
    <div id="card" hidden></div>
    <div id="pickbar" hidden>
@@ -53,8 +55,9 @@
    </div>
   </div>
   <div class="side">
-   <h2 id="cnt"></h2>
+   <div class="sh"><h2 id="cnt"></h2><div class="seg" id="sideV" role="group" aria-label="一覧の切り替え"><button type="button" data-l="ate">食べた</button><button type="button" data-l="want">行きたい</button></div></div>
    <ul id="list" class="lst"></ul>
+   <ul id="wlist" class="wl" hidden></ul>
   </div>
  </section>
 
@@ -79,6 +82,11 @@
  <section id="v-stats" hidden>
   <h2 class="big">ラーメン制覇</h2>
   <div id="stats" class="stats"></div>
+  <div id="odai"></div>
+  <h2>持っている称号</h2>
+  <div id="ttls" class="ttls"></div>
+  <h2>あと少しで手に入る称号</h2>
+  <ul id="soon" class="soon"></ul>
   <div class="sh"><h2>制覇マップ</h2><div class="seg" id="smZ" role="group" aria-label="地図の範囲"><button type="button" data-z="me">行ったところ</button><button type="button" data-z="jp">全国</button></div></div>
   <div id="smap"></div>
   <div class="row"><button id="imgMap" type="button" class="btn pri">制覇マップを画像で共有</button></div>
@@ -97,6 +105,7 @@
   <p class="mut">送られてきたランキング</p>
   <h2 class="big" id="vwT"></h2>
   <div class="row"><button id="vwMap" type="button" class="btn pri">地図で見る</button><button id="vwSave" type="button" class="btn">保存しておく</button></div>
+  <p class="mut">★を押すと、そのお店が自分の「行きたい」リストに入ります。</p>
   <ol id="vwList" class="lst rk"></ol>
   <div class="share">
    <h3>自分のランキングも作れます</h3>
@@ -112,7 +121,7 @@
 
 <dialog id="dRec"><form id="fRec">
  <div class="dh"><h3 id="rT">一杯を記録</h3><button type="button" class="x" id="rX" aria-label="閉じる">×</button></div>
- <div class="ph"><div id="rPh"></div><p id="rSt" aria-live="polite"></p></div>
+ <div class="ph"><div id="rPh"></div><div class="phr"><p id="rSt" aria-live="polite"></p><button type="button" id="rLater" class="btn">先に保存して、採点はあとで</button></div></div>
  <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" required placeholder="店名"><div id="rCand" class="chips wrap"></div></div>
  <datalist id="shopDl"></datalist>
  <label class="f">品名<input id="rDish" autocomplete="off" maxlength="60" placeholder="例: 特製醤油らーめん"></label>
@@ -122,6 +131,7 @@
   <input id="rSc" type="range" min="1" max="100" value="80" aria-label="点数">
   <button type="button" id="rCfg" class="lk">採点の項目と重みを変える</button></div>
  <div class="f"><span>場所</span><p id="rLoc" class="loctx"></p><div class="row"><button type="button" id="rHere" class="btn">今いる場所で探す</button><button type="button" id="rPick" class="btn">地図で選ぶ</button></div><p id="rVer" class="ver" hidden></p></div>
+ <div class="f"><span>値段と待ち時間 <small class="hint">入れなくても大丈夫です</small></span><div class="chips wrap" id="rPr" role="group" aria-label="値段"></div><div class="chips wrap" id="rWt" role="group" aria-label="待ち時間"></div></div>
  <label class="f">日付<input id="rDate" type="date"></label>
  <label class="f">メモ<textarea id="rMemo" rows="2" maxlength="200"></textarea></label>
  <div class="row"><button type="button" id="rDel" class="btn dang">消す</button><span class="sp"></span><button type="button" id="rNo" class="btn">やめる</button><button class="btn pri">保存</button></div>

@@ -25,7 +25,7 @@ small,.mut{color:var(--mut)}
 <p>ラーメン地図は、アカウント登録のいらないアプリです。運営者はあなたの記録を集めていません。</p>
 
 <h2>記録はこの端末の中だけにあります</h2>
-<p>撮った写真（小さく縮めたもの）、店名、品名、点数、メモは、お使いのブラウザの保存領域（IndexedDB）にだけ保存されます。運営者のサーバーには送られません。そもそも運営者はサーバーを持っていません。</p>
+<p>撮った写真（小さく縮めたもの）、店名、品名、点数、値段と待ち時間、メモ、行きたいリストは、お使いのブラウザの保存領域（IndexedDB）にだけ保存されます。運営者のサーバーには送られません。そもそも運営者はサーバーを持っていません。</p>
 <p>そのため、次のときは記録が消えます。ときどき「制覇」画面の「書き出す」でバックアップしてください。</p>
 <ul>
 <li>ブラウザの履歴やサイトデータを消したとき</li>
@@ -37,7 +37,7 @@ small,.mut{color:var(--mut)}
 <p>お店や地名を探すとき、次のサービスに<strong>位置（緯度・経度）や検索した言葉</strong>を送ります。写真そのものや記録は送りません。</p>
 <table>
 <tr><th>サービス</th><th>送るもの</th><th>使う場面</th></tr>
-<tr><td>OpenStreetMap のデータ検索（Overpass API：overpass.private.coffee、maps.mail.ru、overpass-api.de、overpass.kumi.systems のうち応答したもの）</td><td>撮った場所の位置</td><td>近くのラーメン店を探すとき</td></tr>
+<tr><td>OpenStreetMap のデータ検索（Overpass API：overpass.private.coffee、maps.mail.ru、overpass-api.de、overpass.kumi.systems のうち応答したもの）</td><td>撮った場所の位置、または「このあたりのお店をさがす」を押したときの地図の真ん中の位置</td><td>近くのラーメン店を探すとき</td></tr>
 <tr><td>OpenStreetMap Nominatim</td><td>入力した地名・駅名、Overpass が使えないときは撮った場所の位置</td><td>地図で場所を選ぶときの検索、お店さがしの予備</td></tr>
 <tr><td>国土地理院（地理院タイル・住所検索）</td><td>表示している地図の範囲、入力した地名</td><td>地図の表示、地名検索</td></tr>
 <tr><td>国土地理院（市区町村コード表）、jsDelivr（日本地図データ）</td><td>なし（ファイルを読み込むだけ）</td><td>市区町村の判定、制覇マップ</td></tr>

@@ -1,7 +1,7 @@
 {
-  "name": "ラーメン地図",
-  "short_name": "ラーメン地図",
-  "description": "ラーメンを撮るだけで、近くのお店が入るラーメン記録アプリ",
+  "name": "麺歴",
+  "short_name": "麺歴",
+  "description": "麺歴（めんれき）｜食べた一杯で埋まるラーメン地図。ラーメンを撮るだけで、近くのお店が入る記録アプリ",
   "lang": "ja",
   "start_url": "./#map",
   "scope": "./",
@@ -9,8 +9,23 @@
   "background_color": "#ffffff",
   "theme_color": "#c8161d",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

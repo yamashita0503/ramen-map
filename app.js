@@ -1,5 +1,5 @@
 'use strict';
-/* ラーメン地図 — 端末の中だけで動くラーメン記録アプリ
+/* 麺歴（めんれき）｜食べた一杯で埋まるラーメン地図 — 端末の中だけで動くラーメン記録アプリ
    地図: 地理院タイル / お店さがし: OpenStreetMap (Overpass API) / 地名さがし: Nominatim・地理院
    市区町村の判定: jpn-atlas (国土数値情報) と地理院の市区町村コード表 */
 (() => {
@@ -762,13 +762,13 @@ function frame(ctx, W, H, title, sub) {
  ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
  ctx.font = `400 60px ${FONT_D}`; ctx.fillText(fitTx(ctx, title, W - 120), 60, 120);
  ctx.font = `400 30px ${FONT_G}`; ctx.fillText(fitTx(ctx, sub, W - 120), 60, 178);
- ctx.fillStyle = '#c8161d'; ctx.font = `400 34px ${FONT_D}`; ctx.fillText('ラーメン地図', 60, H - 56);
+ ctx.fillStyle = '#c8161d'; ctx.font = `400 46px ${FONT_D}`; ctx.fillText('麺歴', 60, H - 52);
  ctx.fillStyle = '#6b645c'; ctx.font = `400 22px ${FONT_G}`; ctx.textAlign = 'right'; ctx.fillText(fitTx(ctx, APP_URL.replace(/^https?:\/\//, ''), W - 460), W - 60, H - 60); ctx.textAlign = 'left';
 }
 async function rankImage() {
  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
  const rows = RK.slice(0, 8), ki = rkItem(), title = rkTitle(), sub = `${A.length}軒・${A.reduce((n, s) => n + s.bowls.length, 0)}杯の中から　自分で決めた採点で`;
- await fontsReady(title + sub + rows.map(r => r.s.name + r.b.dish + where(r.s)).join('') + '0123456789点位ラーメン地図/5…・実食');
+ await fontsReady(title + sub + rows.map(r => r.s.name + r.b.dish + where(r.s)).join('') + '0123456789点位麺歴/5…・実食');
  frame(ctx, W, H, title, sub);
  const y0 = 262, rh = 126;
  for (let i = 0; i < rows.length; i++) {
@@ -796,7 +796,7 @@ async function showImage(c, title, file) {
  $('#dImg').showModal();
 }
 $('#imSh').onclick = async () => { if (!imBlob) return; try { await navigator.share({files: [new File([imBlob], imName, {type: 'image/png'})]}); } catch (e) { if (!e || e.name !== 'AbortError') toast('共有できませんでした。「画像を保存」から保存してください。'); } };
-$('#imgRk').onclick = async () => { if (!RK.length) { toast('まだランキングがありません'); return; } const b = $('#imgRk'); b.disabled = true; try { await showImage(await rankImage(), 'ランキング画像', 'ramen-ranking.png'); } catch (e) { toast('画像を作れませんでした'); } b.disabled = false; };
+$('#imgRk').onclick = async () => { if (!RK.length) { toast('まだランキングがありません'); return; } const b = $('#imgRk'); b.disabled = true; try { await showImage(await rankImage(), 'ランキング画像', 'menreki-ranking.png'); } catch (e) { toast('画像を作れませんでした'); } b.disabled = false; };
 
 /* ---------- 称号（数えるのは杯数ではなく、別々のお店の数） ---------- */
 const SH_T = [[1, 'はじめの一杯'], [10, '麺食い'], [50, '食べ歩き名人'], [100, '百麺達成'], [300, '麺の求道者', 150], [500, '麺の達人', 250], [1000, '千麺の主', 1000]];
@@ -873,7 +873,7 @@ async function mapImage() {
  await loadAtlas(); visit();
  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
  const bowls = A.reduce((n, s) => n + s.bowls.length, 0), title = 'ラーメン制覇マップ', sub = `${stPrefs.size}都道府県・${stCodes.size}市区町村・${bowls}杯`;
- await fontsReady(title + sub + 'ラーメン地図');
+ await fontsReady(title + sub + '麺歴');
  frame(ctx, W, H, title, sub);
  const v = smBox(), bx = 60, by = 262, bw = W - 120, bh = H - 262 - 130, k = Math.min(bw / v[2], bh / v[3]), ox = bx + (bw - v[2] * k) / 2 - v[0] * k, oy = by + (bh - v[3] * k) / 2 - v[1] * k;
  ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip(); ctx.setTransform(k, 0, 0, k, ox, oy);
@@ -884,13 +884,13 @@ async function mapImage() {
  ctx.restore();
  return c;
 }
-$('#imgMap').onclick = async () => { const b = $('#imgMap'); b.disabled = true; try { await showImage(await mapImage(), '制覇マップの画像', 'ramen-seiha.png'); } catch (e) { toast('画像を作れませんでした。通信を確かめてください。'); } b.disabled = false; };
+$('#imgMap').onclick = async () => { const b = $('#imgMap'); b.disabled = true; try { await showImage(await mapImage(), '制覇マップの画像', 'menreki-seiha.png'); } catch (e) { toast('画像を作れませんでした。通信を確かめてください。'); } b.disabled = false; };
 
 /* ---------- バックアップ ---------- */
 $('#exp').onclick = async () => {
  if (!S.bowls.size && !wants().length) { toast('まだ記録がありません'); return; }
  const data = {app: 'ramen-map', v: 1, at: new Date().toISOString(), shops: [...S.shops.values()], bowls: [...S.bowls.values()], meta: {sc: S.meta.sc || null, wants: wants()}};
- const u = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = `ramen-map-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+ const u = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = `menreki-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
  await saveMeta({bk: {at: Date.now(), n: S.bowls.size}, bkSnooze: null}); render();
  toast('書き出しました。スマホをなくしたときのために、ファイルはiCloud DriveやGoogleドライブなど、スマホの外にも保存しておくと安心です。');
 };

@@ -301,7 +301,7 @@ function renderCard() {
  if (pickCb || (!s && !w && !near)) { c.hidden = true; return; } c.hidden = false; c.classList.toggle('nc', !s && !w);
  if (w) { c.innerHTML = `<div class="ch"><div><h3>${esc(w.n)}</h3><p>行きたいお店${[w.pref, w.area].filter(Boolean).length ? ' · ' + esc([w.pref, w.area].filter(Boolean).join(' ')) : ''}</p></div><button type="button" class="x" data-a="x" aria-label="閉じる">×</button></div><p class="mut" style="margin:6px 0 8px">このお店で一杯を記録すると、自動で行きたいリストから外れます。</p><div class="row">${num(w.lat) ? `<a class="btn" href="${esc(gm({name: w.n, pref: w.pref, area: w.area}))}" target="_blank" rel="noopener">Googleマップで見る</a>` : ''}<button type="button" class="btn" data-a="wx">行きたいから外す</button></div>`; return; }
  if (!s) { c.innerHTML = `<div class="ch"><div><h3>このあたりのラーメン店</h3><p>${near.list.length}軒 · ★を押すと行きたいリストに入ります</p></div><button type="button" class="x" data-a="x" aria-label="閉じる">×</button></div><div class="bw">${near.list.map((x, i) => { const on = !!isWant(x); return `<div class="nrw"><span class="nn">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b><small>${ateShop(x) ? '食べたことあり · ' : ''}地図の真ん中から${Math.round(x.d * 1000)}m</small></span><button type="button" class="wb" data-ni="${i}" aria-pressed="${on}" aria-label="${esc(x.name)}を行きたいリストに入れる">★</button></div>`; }).join('')}</div>`; return; }
- c.innerHTML = `<div class="ch"><div><h3>${esc(s.name)}</h3><p>${esc(where(s) || '場所未設定')} · ${s.bowls.length}杯 · ${s.best.pend ? '未採点' : `最高 ${s.best.score | 0}点`}</p></div><button type="button" class="x" data-a="x" aria-label="閉じる">×</button></div><div class="bw">${s.bowls.map(b => `<button type="button" class="b" data-bid="${esc(b.id)}">${th(b, 52)}<span><b>${esc(b.dish || '品名なし')}${vb(b)}</b><small>${esc(b.style)} · ${fd(b.date)}${partsTxt(b) ? ' · ' + esc(partsTxt(b)) : ''}${pwTxt(b) ? ' · ' + esc(pwTxt(b)) : ''}${b.memo ? ' · ' + esc(b.memo) : ''}</small></span>${b.pend ? '<em class="pd">未採点</em>' : `<em>${b.score | 0}</em>`}</button>`).join('')}</div><div class="row">${num(s.lat) ? `<a class="btn" href="${esc(gm(s))}" target="_blank" rel="noopener">Googleマップで見る</a>` : ''}${demo ? '' : `<button type="button" class="btn" data-a="loc">${num(s.lat) ? '場所を直す' : '場所を決める'}</button>`}</div>`;
+ c.innerHTML = `<div class="ch"><div><h3>${esc(s.name)}</h3><p>${esc(where(s) || '場所未設定')} · ${s.bowls.length}杯 · ${s.best.pend ? '未採点' : `最高 ${s.best.score | 0}点`}</p>${rgTx(s) ? `<p class="rg">${esc(rgTx(s))}</p>` : ''}</div><button type="button" class="x" data-a="x" aria-label="閉じる">×</button></div><div class="bw">${s.bowls.map(b => `<button type="button" class="b" data-bid="${esc(b.id)}">${th(b, 52)}<span><b>${esc(b.dish || '品名なし')}${vb(b)}</b><small>${esc(b.style)} · ${fd(b.date)}${partsTxt(b) ? ' · ' + esc(partsTxt(b)) : ''}${pwTxt(b) ? ' · ' + esc(pwTxt(b)) : ''}${b.memo ? ' · ' + esc(b.memo) : ''}</small></span>${b.pend ? '<em class="pd">未採点</em>' : `<em>${b.score | 0}</em>`}</button>`).join('')}</div><div class="row">${num(s.lat) ? `<a class="btn" href="${esc(gm(s))}" target="_blank" rel="noopener">Googleマップで見る</a>` : ''}${demo ? '' : `<button type="button" class="btn" data-a="loc">${num(s.lat) ? '場所を直す' : '場所を決める'}</button>`}</div>`;
 }
 $('#card').onclick = e => { const t = e.target.closest('[data-a],[data-bid],[data-ni]'); if (!t) return; if (t.dataset.a === 'x') { sel = null; selW = null; near = null; render(); } else if (t.dataset.a === 'wx') rmWant(selW); else if (t.dataset.ni) { const x = near && near.list[+t.dataset.ni]; if (!x) return; const w = isWant(x); if (w) rmWant(w.id); else addWant(x); } else if (t.dataset.a === 'loc') fixLoc(sel); else if (t.dataset.bid) { if (demo) toast('見本の記録は直せません。自分の一杯を撮ると記録が始まります。'); else openEdit(t.dataset.bid); } };
 function fixLoc(id) { const s = S.shops.get(id); if (!s) return; startPick(num(s.lat) ? s : null, ll => { put('shops', {...s, lat: ll.lat, lng: ll.lng, muni: '', pref: '', area: ''}).then(enrich); sel = id; render(); toast('場所を保存しました'); }); }
@@ -432,7 +432,7 @@ async function openNew(f, cam) {
  rec = {id: null, ts: null, img: cut(im, 320, true).toDataURL('image/jpeg', .72), style: '', here: null, cand: null, cands: null, map: null, fresh, touched: new Set(), oldSid: null, mode: cfg().mode, parts: {}, v: 0, vd: null, pr: 0, wt: 0, pend: 0};
  URL.revokeObjectURL(url);
  if (num(ex.lat)) rec.here = {lat: ex.lat, lng: ex.lng, acc: 30, src: 'photo'};
- fillRec({title: '一杯を記録', date: ex.date});
+ rec.d0 = ex.date || today(); fillRec({title: '一杯を記録', date: ex.date});
  dRec.showModal();
  const tk = rec;
  Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
@@ -489,6 +489,7 @@ function pwUI() {
 $('#rPr').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || !rec) return; const v = +b.dataset.p; rec.pr = rec.pr === v ? 0 : v; pwUI(); };
 $('#rWt').onclick = e => { const b = e.target.closest('[data-w]'); if (!b || !rec) return; const v = +b.dataset.w; rec.wt = rec.wt === v ? 0 : v; pwUI(); };
 $('#rLater').onclick = () => save(true);
+$('#rDate').addEventListener('change', () => { if (rec) locUI(); });
 function shopLoc() {
  if (!rec) return null; const name = $('#rShop').value;
  if (rec.map) return {...rec.map, src: 'map'};
@@ -497,7 +498,8 @@ function shopLoc() {
  if (rec.here) return {lat: rec.here.lat, lng: rec.here.lng, src: rec.here.src};
  return null;
 }
-function verified() { if (!rec || !rec.here) return null; const L0 = shopLoc(); if (!L0 || !['osm', 'mine'].includes(L0.src)) return null; if (!(rec.here.src === 'photo' || (rec.here.src === 'live' && rec.fresh))) return null; const d = km(rec.here, L0) * 1000; return d <= 150 + Math.min(rec.here.acc || 0, 100) ? Math.round(d) : null; }
+const dateOk = () => !rec.d0 || $('#rDate').value === rec.d0;
+function verified() { if (!rec || !rec.here || !dateOk()) return null; const L0 = shopLoc(); if (!L0 || !['osm', 'mine'].includes(L0.src)) return null; if (!(rec.here.src === 'photo' || (rec.here.src === 'live' && rec.fresh))) return null; const d = km(rec.here, L0) * 1000; return d <= 150 + Math.min(rec.here.acc || 0, 100) ? Math.round(d) : null; }
 function locUI() {
  if (!rec) return; const L0 = shopLoc();
  const t = L0 ? {map: '地図で選んだ場所', osm: 'OpenStreetMapにあるお店の場所', mine: '記録済みのお店の場所', want: '行きたいリストのお店の場所', live: '今いる場所', photo: '写真の位置情報'}[L0.src] : 'まだ決まっていません';
@@ -505,7 +507,8 @@ function locUI() {
  $('#rLoc').textContent = (w ? w + ' · ' : '') + t; $('#rPick').textContent = L0 ? '地図で直す' : '地図で選ぶ';
  const v = verified(), p = $('#rVer');
  if (v != null) { p.hidden = false; p.className = 'ver'; p.textContent = `実食認証：お店から約${v}mの場所で撮った写真です`; }
- else if (rec.id && rec.v) { p.hidden = false; p.className = 'ver'; p.textContent = '実食認証ずみの記録です'; }
+ else if (rec.id && rec.v) { p.hidden = false; p.className = dateOk() ? 'ver' : 'ver no'; p.textContent = dateOk() ? '実食認証ずみの記録です' : '日付を変えると、実食認証が外れます（撮った日の記録にだけ付きます）'; }
+ else if (rec.here && !dateOk()) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：日付を撮った日から変えています'; }
  else if (rec.here && L0 && ['osm', 'mine'].includes(L0.src)) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：撮った場所とお店が離れているか、前に撮った写真です'; }
  else p.hidden = true;
 }
@@ -533,7 +536,7 @@ $('#rX').onclick = $('#rNo').onclick = () => { dRec.close(); rec = null; };
 dRec.addEventListener('cancel', () => { rec = null; });
 $('#rPick').onclick = () => { const r = rec, L0 = shopLoc(); dRec.close(); startPick(L0, p => { rec = r; r.map = p; dRec.showModal(); locUI(); }, () => { rec = r; dRec.showModal(); }); };
 $('#fRec').onsubmit = e => { e.preventDefault(); save(); };
-function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : b.pend ? cfg().mode : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null, pr: b.pr || 0, wt: b.wt || 0, pend: b.pend ? 1 : 0}; fillRec({title: b.pend ? '採点する' : '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.pend ? 80 : b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
+function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : b.pend ? cfg().mode : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null, pr: b.pr || 0, wt: b.wt || 0, pend: b.pend ? 1 : 0, d0: b.date}; fillRec({title: b.pend ? '採点する' : '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.pend ? 80 : b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
 $('#pendGo').onclick = () => { if (PB[0]) openEdit(PB[0].id); };
 async function save(later) {
  const r = rec; if (!r) return; const name = $('#rShop').value.trim(); if (!name) { $('#rShop').focus(); toast('お店の名前を入れてください'); return; }
@@ -545,7 +548,8 @@ async function save(later) {
  const s = old ? {...old} : {id: nid(), name, lat: null, lng: null, pref: '', area: '', muni: '', osm: '', ts: Date.now()}; const was = JSON.stringify(s);
  if (L0 && (L0.src === 'map' || !num(s.lat) || (L0.src === 'osm' && !s.osm)) && (s.lat !== L0.lat || s.lng !== L0.lng)) Object.assign(s, {lat: L0.lat, lng: L0.lng, muni: '', pref: '', area: ''});
  if (osm && !s.osm) s.osm = osm;
- const b = {id: r.id || nid(), sid: s.id, dish: $('#rDish').value.trim().slice(0, 60), style: r.style || 'その他', score, parts, memo: $('#rMemo').value.trim().slice(0, 200), date: $('#rDate').value || today(), img: r.img || '', ts: r.ts || Date.now(), v: v != null ? 1 : (r.v || 0), vd: v != null ? v : (r.vd ?? null), pend, pr: r.pr || 0, wt: r.wt || 0};
+ const b0date = $('#rDate').value || today();
+ const b = {id: r.id || nid(), sid: s.id, dish: $('#rDish').value.trim().slice(0, 60), style: r.style || 'その他', score, parts, memo: $('#rMemo').value.trim().slice(0, 200), date: $('#rDate').value || today(), img: r.img || '', ts: r.ts || Date.now(), v: v != null ? 1 : (r.v && b0date === r.d0 ? 1 : 0), vd: v != null ? v : (r.v && b0date === r.d0 ? r.vd ?? null : null), pend, pr: r.pr || 0, wt: r.wt || 0};
  dRec.close(); rec = null; const g0 = gains();
  if (!S.meta.started) { await saveMeta({started: true}); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} }
  if (!old || JSON.stringify(s) !== was) await put('shops', s);
@@ -554,7 +558,9 @@ async function save(later) {
  const ws = wants(), keep = ws.filter(w => !wantHit(w, s)); if (keep.length < ws.length) await saveMeta({wants: keep});
  sel = s.id; selW = null; near = null; sideL = 'ate'; fq = ''; $('#q').value = ''; fS.clear(); toMap(num(s.lat) ? () => centerOn(s, 16) : null);
  const g1 = gains(), nw = [...g1].filter(([k]) => !g0.has(k)).map(([, t]) => t);
- let m = num(s.lat) ? `「${name}」を${pend ? '保存しました。採点はあとでどうぞ' : '記録しました'}${b.v && !r.id ? '（実食認証つき）' : ''}` : `「${name}」を記録しました。場所はお店のカードから決められます`;
+ const sA = agg(S).find(x => x.id === s.id), vn = !r.id && sA && sA.bowls.filter(x => x.date === b.date).length === 1 ? visits(sA) : 0;
+ const tg = [vn >= 2 ? `${vn}回目` : '', b.v && !r.id ? '実食認証つき' : ''].filter(Boolean).join('・');
+ let m = num(s.lat) ? `「${name}」を${pend ? '保存しました。採点はあとでどうぞ' : '記録しました'}${tg ? `（${tg}）` : ''}` : `「${name}」を記録しました${tg ? `（${tg}）` : ''}。場所はお店のカードから決められます`;
  if (keep.length < ws.length) m += '。行きたいリストから外しました';
  if (nw.length) m += '　' + nw.join('　');
  toast(m); render(); enrich();
@@ -689,6 +695,10 @@ const SH_T = [[1, 'はじめの一杯'], [10, '麺食い'], [50, '食べ歩き�
 const PF_T = [[5, '旅する麺好き'], [24, '日本の半分を制覇'], [47, '全国麺行脚', 47]];
 const ST_N = {'二郎系': ['二郎系見習い', '二郎系常連', '二郎系の主'], '煮干し': ['ニボラー見習い', 'ニボラー', '煮干しの主']};
 const STYS = STY.map(x => x[0]).filter(n => n !== 'その他');
+/* 同じお店に通った回数（同じ日に何杯食べても1回と数える） */
+const visits = s => new Set(s.bowls.map(b => b.date)).size;
+const RG_T = [[5, '常連'], [15, '看板客'], [30, '猛者']];
+const rgTx = s => { const v = visits(s); if (v < 2) return ''; const cur = [...RG_T].reverse().find(([n]) => v >= n), nx = RG_T.find(([n]) => v < n); return `通った回数 ${v}回${cur ? `・${cur[1]}` : ''}${nx ? `（${nx[1]}まであと${nx[0] - v}回）` : ''}`; };
 const pfOf = s => s.pref || prefOf(s.muni);
 function titles(D) {
  const vs = D.filter(s => s.bowls.some(b => b.v)), P = new Set(D.map(pfOf).filter(Boolean)), PV = new Set(vs.map(pfOf).filter(Boolean)), cnt = {}, fam = [];
@@ -697,7 +707,10 @@ function titles(D) {
  for (const st of STYS) { cnt[st] = D.filter(s => s.styles.has(st)).length; const nn = ST_N[st] || [st + '好き', st + '通', st + 'の主']; fam.push([10, 50, 100].map((need, i) => ({k: 'st' + st + need, n: nn[i], have: cnt[st], need, unit: '軒'}))); }
  fam.push([{k: 'all10', n: '全系統踏破', have: STYS.filter(x => cnt[x] >= 10).length, need: STYS.length, unit: '系統', hint: 'どの系統も10軒以上'}]);
  fam.push([{k: 'crown3', n: '三冠', have: STYS.filter(x => cnt[x] >= 100).length, need: 3, unit: '系統', hint: '3つの系統で「◯◯の主」'}]);
+ for (const s of D) { const v = visits(s); if (v >= 2) fam.push(RG_T.map(([need, n]) => ({k: `rg${s.id}-${need}`, n: `${s.name}の${n}`, have: v, need, unit: '回', rg: 1}))); }
  for (const f of fam) for (const t of f) { t.done = t.have >= t.need && (!t.vn || t.vh >= t.vn); t.r = Math.min(t.have / t.need, t.vn ? t.vh / t.vn : 1); }
+ /* 通った回数の称号は、そのお店でいちばん上のものだけ見せる */
+ for (const f of fam) if (f[0].rg) f.filter(t => t.done).slice(0, -1).forEach(t => { t.sup = 1; });
  return {fam, done: fam.flat().filter(t => t.done)};
 }
 const leftTx = t => t.have < t.need ? `あと${t.need - t.have}${t.unit}` : `実食認証があと${t.vn - t.vh}${t.unit}`;
@@ -738,7 +751,7 @@ function renderStats() {
  const ym = today().slice(0, 7), o = odai(ym, A), past = odaiAll(A).filter(x => x.done && x.ym !== ym);
  $('#odai').innerHTML = `<div class="od"><span class="odk">今月のお題</span><b>${+ym.slice(5)}月　${esc(o.n)}</b><span>${esc(o.txt)}</span><div class="pb" role="img" aria-label="${o.have}/${o.need}"><i style="width:${Math.round(o.have / o.need * 100)}%"></i></div><small${o.done ? ' class="ok"' : ''}>${o.have}/${o.need}${o.done ? '　達成！' : '　今月中に達成すると記録に残ります'}</small></div>` + (past.length ? `<p class="mut odp">達成したお題：${past.map(x => esc(ymTx(x.ym) + ' ' + x.n)).join('・')}</p>` : '');
  const T = titles(A);
- $('#ttls').innerHTML = T.done.map(t => `<span class="ttl">${esc(t.n)}</span>`).join('') || '<p class="mut" style="margin:0">まだありません。最初の一杯で「はじめの一杯」が手に入ります。</p>';
+ $('#ttls').innerHTML = T.done.filter(t => !t.sup).map(t => `<span class="ttl">${esc(t.n)}</span>`).join('') || '<p class="mut" style="margin:0">まだありません。最初の一杯で「はじめの一杯」が手に入ります。</p>';
  const nxt = T.fam.map(f => f.find(t => !t.done)).filter(t => t && (t.have > 0 || t.k === 'sh1' || /^sh/.test(t.k))).sort((a, b) => b.r - a.r).slice(0, 4), wn = wants().length;
  $('#soon').innerHTML = nxt.map(t => `<li><div class="sn"><b>${esc(t.n)}</b><span>${leftTx(t)}</span></div><div class="pb"><i style="width:${Math.round(t.r * 100)}%"></i></div><small class="mut">${t.hint ? esc(t.hint) + ' · ' : ''}${t.have}/${t.need}${t.unit}${t.vn ? `（うち実食認証 ${t.vh}/${t.vn}）` : ''}${/^sh/.test(t.k) && wn ? ` · <button type="button" class="lk" data-gw>行きたいリストに${wn}軒</button>` : ''}</small></li>`).join('');
  $$('#smZ button').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === smZ));

@@ -71,6 +71,7 @@ select{font-size:16px;border:1.5px solid var(--line);background:var(--card);bord
 #pickbar p{margin:0 0 8px;font-size:14px;font-weight:700}
 #goF{display:flex;gap:6px;margin-bottom:8px}#goF input{flex:1}
 .ch{display:flex;gap:8px;align-items:flex-start}.ch>div{flex:1}
+.ch p.rg{color:light-dark(#b3141a,#ff7a70);font-weight:700}
 .ch h3{margin:0;font:400 22px/1.15 "Dela Gothic One",sans-serif}.ch p{margin:2px 0 0;font-size:13px;color:var(--mut)}
 .x{border:0;background:none;font-size:24px;line-height:1;width:44px;height:44px;margin:-8px -10px 0 0;flex:none}
 .bw{margin:8px 0}

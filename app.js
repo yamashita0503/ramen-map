@@ -209,7 +209,7 @@ async function rmWant(id, quiet) {
 
 function render() {
  iabUI();
- demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk;
+ demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI();
  const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
  $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
  renderPins(F);
@@ -887,12 +887,30 @@ async function mapImage() {
 $('#imgMap').onclick = async () => { const b = $('#imgMap'); b.disabled = true; try { await showImage(await mapImage(), '制覇マップの画像', 'ramen-seiha.png'); } catch (e) { toast('画像を作れませんでした。通信を確かめてください。'); } b.disabled = false; };
 
 /* ---------- バックアップ ---------- */
-$('#exp').onclick = () => {
+$('#exp').onclick = async () => {
  if (!S.bowls.size && !wants().length) { toast('まだ記録がありません'); return; }
  const data = {app: 'ramen-map', v: 1, at: new Date().toISOString(), shops: [...S.shops.values()], bowls: [...S.bowls.values()], meta: {sc: S.meta.sc || null, wants: wants()}};
  const u = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = `ramen-map-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
- toast('書き出しました。ファイルを安全な場所に保存してください。');
+ await saveMeta({bk: {at: Date.now(), n: S.bowls.size}, bkSnooze: null}); render();
+ toast('書き出しました。スマホをなくしたときのために、ファイルはiCloud DriveやGoogleドライブなど、スマホの外にも保存しておくと安心です。');
 };
+/* ときどきバックアップを勧める。記録はこの端末のブラウザの中だけにあり、iPhoneのSafariは7日間開かないサイトのデータを消すことがある
+   ・まだ書き出していない：3杯たまったら
+   ・書き出したあと：10杯増えたら、または1杯以上増えて30日たったら
+   ・「あとで」：7日たつか、あと5杯記録するまで出さない */
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const homeApp = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function bkState() { const b = S.meta.bk, at = b && num(b.at) ? b.at : 0, bs = [...S.bowls.values()]; return {at, nw: bs.filter(x => (x.ts || 0) > at).length, total: bs.length}; }
+function bkUI() {
+ const {at, nw, total} = bkState(), now = Date.now(), z = S.meta.bkSnooze;
+ const need = ready && !demo && total > 0 && (at ? nw >= 10 || (nw > 0 && now - at >= 30 * 864e5) : total >= 3);
+ const snoozed = z && num(z.t) && now - z.t < 7 * 864e5 && nw < (z.n || 0) + 5;
+ $('#bk').hidden = !need || !!snoozed || !$('#first').hidden;
+ if (!$('#bk').hidden) $('#bkT').textContent = (at ? `前のバックアップ（${fd(ymd(at))}）から${nw}杯増えました。` : `記録が${total}杯たまりました。`) + '機種変更やブラウザのデータ削除で消えないよう、書き出して保存しておきましょう。' + (/iPhone|iPad/.test(navigator.userAgent) && !homeApp() ? 'ホーム画面に追加すると、さらに消えにくくなります。' : '');
+ $('#bkInfo').textContent = at ? `前回のバックアップ：${fd(ymd(at))}（${nw ? `そのあと${nw}杯記録` : 'そのあとの記録はありません'}）` : total ? 'まだ書き出したことがありません' : '';
+}
+$('#bkGo').onclick = () => $('#exp').click();
+$('#bkX').onclick = async () => { await saveMeta({bkSnooze: {t: Date.now(), n: bkState().nw}}); render(); toast('7日たつか、あと5杯記録したら、またお知らせします'); };
 $('#imp').onclick = () => { $('#impF').value = ''; $('#impF').click(); };
 const cleanShop = s => s && typeof s.id === 'string' && s.name ? {id: str(s.id, 40), name: str(s.name, 60), lat: inJp(s.lat, s.lng) ? s.lat : null, lng: inJp(s.lat, s.lng) ? s.lng : null, pref: PREF.includes(s.pref) ? s.pref : '', area: str(s.area, 30), muni: /^\d{5}$|^-$/.test(s.muni || '') ? s.muni : '', osm: /^(node|way|relation)\/\d+$/.test(s.osm || '') ? s.osm : '', ts: num(s.ts) ? s.ts : Date.now(), ...(s.va && inJp(s.va.lat, s.va.lng) && ['osm', 'ev'].includes(s.va.k) ? {va: {lat: s.va.lat, lng: s.va.lng, k: s.va.k}} : {})} : null;
 const cleanBowl = b => b && typeof b.id === 'string' && typeof b.sid === 'string' ? {id: str(b.id, 40), sid: str(b.sid, 40), dish: str(b.dish, 60), style: SC[b.style] ? b.style : 'その他', score: Math.max(0, Math.min(100, +b.score || 0)) | 0, parts: Array.isArray(b.parts) ? b.parts.slice(0, 6).filter(p => p && p.k).map(p => ({k: str(p.k, 40), n: str(p.n, 12), w: [1,2,3].includes(+p.w) ? +p.w : 1, v: Math.round(Math.max(.5, Math.min(5, +p.v || 1)) * 2) / 2})) : [], memo: str(b.memo, 200), date: /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : today(), img: okImg(b.img) ? b.img : '', ts: num(b.ts) ? b.ts : Date.now(), v: b.v ? 1 : 0, vd: num(b.vd) ? b.vd : null, pend: b.pend ? 1 : 0, pr: [1,2,3,4].includes(+b.pr) ? +b.pr : 0, wt: [1,2,3,4,5].includes(+b.wt) ? +b.wt : 0, ...(b.ev && inJp(b.ev.lat, b.ev.lng) && /^\d{4}-\d\d-\d\d$/.test(b.ev.d || '') ? {ev: {lat: b.ev.lat, lng: b.ev.lng, acc: Math.max(0, Math.min(5000, +b.ev.acc || 0)), d: b.ev.d}} : {})} : null;

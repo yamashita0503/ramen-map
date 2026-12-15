@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=9" defer></script>
+<script src="app.js?v=10" defer></script>
 </head>
 <body>
 <header class="head">
@@ -121,10 +121,10 @@
 <input id="cam" type="file" accept="image/*" capture="environment" hidden>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tUndo" type="button" hidden>元に戻す</button></div>
 
-<dialog id="dRec"><form id="fRec">
+<dialog id="dRec"><form id="fRec" novalidate>
  <div class="dh"><h3 id="rT">一杯を記録</h3><button type="button" class="x" id="rX" aria-label="閉じる">×</button></div>
  <div class="ph"><div id="rPh"></div><div class="phr"><p id="rSt" aria-live="polite"></p><button type="button" id="rLater" class="btn">先に保存して、採点はあとで</button></div></div>
- <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" required placeholder="店名"><div id="rCand" class="chips wrap"></div></div>
+ <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" aria-required="true" aria-describedby="rShopErr" placeholder="店名"><p id="rShopErr" class="ferr" hidden>お店の名前を入れるか、下の候補から選んでください</p><div id="rCand" class="chips wrap"></div></div>
  <datalist id="shopDl"></datalist>
  <label class="f">品名<input id="rDish" autocomplete="off" maxlength="60" placeholder="例: 特製醤油らーめん"></label>
  <div class="f"><span>系統 <small id="rGuess" class="hint"></small></span><div class="chips wrap" id="rSty"></div></div>

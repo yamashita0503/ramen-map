@@ -477,10 +477,10 @@ function candUI() {
  rec.shown = list;
  el.innerHTML = `<span class="cl">${lab}</span>` + list.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${q === nm(x.name)}">${esc(x.name)}<small>${x.want ? '行きたい · ' : x.mine ? '記録済み · ' : ''}${x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km'}</small></button>`).join('');
 }
-function pickCand(i) { const x = rec && rec.shown && rec.shown[i]; if (!x) return; $('#rShop').value = x.name; rec.cand = x; rec.map = null; autoStyle(); candUI(); locUI(); }
+function pickCand(i) { const x = rec && rec.shown && rec.shown[i]; if (!x) return; $('#rShop').value = x.name; $('#rShopErr').hidden = true; rec.cand = x; rec.map = null; autoStyle(); candUI(); locUI(); }
 $('#rCand').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickCand(+b.dataset.i); };
 function autoStyle() { if (!rec || rec.touched.has('style')) return; const g = guess($('#rDish').value) || guess($('#rShop').value); if (g && g !== rec.style) { rec.style = g; styUI(); $('#rGuess').textContent = '品名や店名から推測しました'; } }
-function fillRec(o) { $('#rT').textContent = o.title; $('#rShop').value = o.shop || ''; $('#rDish').value = o.dish || ''; $('#rSc').value = o.score || 80; $('#rScV').textContent = $('#rSc').value; $('#rDate').value = o.date || today(); $('#rMemo').value = o.memo || ''; $('#rDel').hidden = !o.del; $('#rGuess').textContent = ''; st(''); styUI(); candUI(); locUI(); scUI(); pwUI(); $('#rLater').hidden = !!rec.id; }
+function fillRec(o) { $('#rShopErr').hidden = true; $('#rT').textContent = o.title; $('#rShop').value = o.shop || ''; $('#rDish').value = o.dish || ''; $('#rSc').value = o.score || 80; $('#rScV').textContent = $('#rSc').value; $('#rDate').value = o.date || today(); $('#rMemo').value = o.memo || ''; $('#rDel').hidden = !o.del; $('#rGuess').textContent = ''; st(''); styUI(); candUI(); locUI(); scUI(); pwUI(); $('#rLater').hidden = !!rec.id; }
 function pwUI() {
  if (!rec) return;
  $('#rPr').innerHTML = '<span class="cl">値段</span>' + PRICE.slice(1).map((t, i) => `<button type="button" class="chip" data-p="${i + 1}" aria-pressed="${rec.pr === i + 1}">${t}</button>`).join('');
@@ -529,17 +529,19 @@ $('#rItems').onclick = e => {
 $('#rCfg').onclick = () => openCfg();
 function styUI() { $('#rSty').innerHTML = STY.map(([n, c]) => `<button type="button" class="chip" data-s="${n}" aria-pressed="${rec.style === n}" style="--c:${c}"><i></i>${n}</button>`).join(''); $('#rPh').innerHTML = okImg(rec.img) ? `<img src="${rec.img}" alt="">` : bowl(rec.style, 112); }
 $('#rSty').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; rec.style = b.dataset.s; rec.touched.add('style'); $('#rGuess').textContent = ''; styUI(); };
-$('#rShop').oninput = () => { rec.touched.add('shop'); autoStyle(); candUI(); locUI(); };
+$('#rShop').oninput = () => { $('#rShopErr').hidden = true; rec.touched.add('shop'); autoStyle(); candUI(); locUI(); };
 $('#rDish').oninput = () => { rec.touched.add('dish'); autoStyle(); };
 $('#rSc').oninput = e => { $('#rScV').textContent = e.target.value; };
 $('#rX').onclick = $('#rNo').onclick = () => { dRec.close(); rec = null; };
 dRec.addEventListener('cancel', () => { rec = null; });
 $('#rPick').onclick = () => { const r = rec, L0 = shopLoc(); dRec.close(); startPick(L0, p => { rec = r; r.map = p; dRec.showModal(); locUI(); }, () => { rec = r; dRec.showModal(); }); };
 $('#fRec').onsubmit = e => { e.preventDefault(); save(); };
+/* 入力欄で改行を押しても保存しない（キーボードを閉じるだけ） */
+$('#fRec').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
 function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : b.pend ? cfg().mode : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null, pr: b.pr || 0, wt: b.wt || 0, pend: b.pend ? 1 : 0, d0: b.date}; fillRec({title: b.pend ? '採点する' : '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.pend ? 80 : b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
 $('#pendGo').onclick = () => { if (PB[0]) openEdit(PB[0].id); };
 async function save(later) {
- const r = rec; if (!r) return; const name = $('#rShop').value.trim(); if (!name) { $('#rShop').focus(); toast('お店の名前を入れてください'); return; }
+ const r = rec; if (!r) return; const name = $('#rShop').value.trim(); if (!name) { $('#rShopErr').hidden = false; $('#rShop').scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
  let score = +$('#rSc').value || 80, parts = [], pend = 0;
  if (later) { score = 0; pend = 1; }
  else if (r.mode === 'items') { parts = curParts(); if (parts.length) score = calc(parts); else if (r.pend) { score = 0; pend = 1; } else { toast('どれか1つの項目に★をつけてください。あとで採点するなら、上の「採点はあとで」を押してください'); return; } }

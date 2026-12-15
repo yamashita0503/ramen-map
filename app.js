@@ -58,6 +58,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const fd = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? (+m[1] !== new Date().getFullYear() ? m[1] + '/' : '') + (+m[2]) + '/' + (+m[3]) : ''; };
 const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const nm = s => String(s || '').replace(/[\s　]+/g, '').toLowerCase();
+/* 店名の芯：「ラーメン」などの言葉や記号を外して比べる（例：「ラーメン 杉田家 千葉祐光店」と「杉田家千葉祐光店」は同じ） */
+const core = s => nm(String(s || '').normalize('NFKC')).replace(/ラーメン|らーめん|らあめん|らぁめん|らぁ麺|拉麺|ramen/g, '').replace(/[・･\-‐－_.,。、()（）「」『』"'!！?？&＆~〜]/g, '');
 const num = v => typeof v === 'number' && isFinite(v);
 const inJp = (la, ln) => num(la) && num(ln) && la > 20 && la < 46.5 && ln > 122 && ln < 154.5;
 const R = Math.PI / 180;
@@ -436,7 +438,7 @@ async function openNew(f, cam) {
  dRec.showModal();
  const tk = rec;
  Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
- if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; } catch (e) { if (rec !== tk) return; st(geoErr(e)); locUI(); return; } }
+ if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; } catch (e) { if (rec !== tk) return; tk.locErr = true; st(geoErr(e)); locUI(); return; } }
  if (tk.here) findNear(tk); else st('この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。');
 }
 /* 今いる場所の誤差が大きいほど広く探す。誤差の円の中のお店は、どれも「いるかもしれない店」として扱う */
@@ -445,7 +447,7 @@ async function findNear(tk) {
  const acc = Math.min(num(tk.here.acc) ? tk.here.acc : 50, 3000), rad = Math.round(Math.max(350, Math.min(1500, acc * 1.5 + 200)));
  st(`近くのラーメン店を探しています${tk.here.src === 'live' ? `（${accTx(tk.here)}）` : ''}`, true);
  const near = x => ({...x, d: km(x, tk.here)});
- const mine = [...S.shops.values()].filter(s => num(s.lat)).map(s => near({name: s.name, lat: s.lat, lng: s.lng, osm: s.osm || '', mine: true})).filter(x => x.d < rad / 1000);
+ const mine = [...S.shops.values()].filter(s => num(s.lat)).map(s => near({name: s.name, lat: s.lat, lng: s.lng, osm: s.osm || '', mine: true, sid: s.id})).filter(x => x.d < rad / 1000);
  const wl = wants().filter(w => num(w.lat)).map(w => near({name: w.n, lat: w.lat, lng: w.lng, osm: w.osm || '', wsrc: !w.osm})).filter(x => x.d < rad / 1000);
  let osm = []; let failed = false;
  try { osm = await osmNear(tk.here, rad, 80); } catch (e) { failed = true; }
@@ -469,13 +471,22 @@ async function findNear(tk) {
  candUI(); locUI();
 }
 /* 店名を入れると、探した範囲のお店から名前で絞り込む */
+/* 入れた店名に結びつくお店：押した候補と名前が同じならそれ。違っても、撮った場所のすぐ近くに名前の芯が合うお店があればそれ */
+function linked() {
+ if (!rec) return null; const name = $('#rShop').value;
+ if (rec.cand && nm(rec.cand.name) === nm(name)) return rec.cand;
+ const q = core(name), pool = rec.pool; if (q.length < 2 || !pool || !pool.length || !rec.here) return null;
+ const acc = Math.min(num(rec.here.acc) ? rec.here.acc : 50, 3000), lim = Math.max(0.05, Math.min(0.8, acc / 1000 + 0.03), (150 + Math.min(acc, 100)) / 1000);
+ const ok = x => x.d <= lim;
+ return pool.find(x => ok(x) && core(x.name) === q) || pool.find(x => { if (!ok(x)) return false; const k = core(x.name); return k.length >= 2 && (k.includes(q) || q.includes(k)); }) || null;
+}
 function candUI() {
  const el = $('#rCand'); if (!rec || !rec.cands || !rec.cands.length) { if (rec) rec.shown = null; el.innerHTML = ''; return; }
- const q = nm($('#rShop').value), pool = rec.pool || rec.cands;
+ const q = nm($('#rShop').value), pool = rec.pool || rec.cands, lk = linked();
  let list = rec.cands, lab = '近くのお店';
- if (q && !rec.cands.some(x => nm(x.name) === q)) { const hit = pool.filter(x => { const k = nm(x.name); return k.includes(q) || (q.length >= 2 && q.includes(k)); }); if (hit.length) { list = hit.slice(0, 8); lab = '名前が合うお店'; } }
+ if (q && !rec.cands.some(x => nm(x.name) === q)) { const cq = core(q), hit = pool.filter(x => { const k = nm(x.name), ck = core(x.name); return k.includes(q) || (q.length >= 2 && q.includes(k)) || (cq.length >= 2 && ck.length >= 2 && (ck.includes(cq) || cq.includes(ck))); }); if (lk && !hit.includes(lk)) hit.unshift(lk); if (hit.length) { list = hit.slice(0, 8); lab = '名前が合うお店'; } }
  rec.shown = list;
- el.innerHTML = `<span class="cl">${lab}</span>` + list.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${q === nm(x.name)}">${esc(x.name)}<small>${x.want ? '行きたい · ' : x.mine ? '記録済み · ' : ''}${x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km'}</small></button>`).join('');
+ el.innerHTML = `<span class="cl">${lab}</span>` + list.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${x === lk || q === nm(x.name)}">${esc(x.name)}<small>${x.want ? '行きたい · ' : x.mine ? '記録済み · ' : ''}${x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km'}</small></button>`).join('');
 }
 function pickCand(i) { const x = rec && rec.shown && rec.shown[i]; if (!x) return; $('#rShop').value = x.name; $('#rShopErr').hidden = true; rec.cand = x; rec.map = null; autoStyle(); candUI(); locUI(); }
 $('#rCand').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickCand(+b.dataset.i); };
@@ -493,7 +504,7 @@ $('#rDate').addEventListener('change', () => { if (rec) locUI(); });
 function shopLoc() {
  if (!rec) return null; const name = $('#rShop').value;
  if (rec.map) return {...rec.map, src: 'map'};
- const c = rec.cand && nm(rec.cand.name) === nm(name) ? rec.cand : null; if (c) return {lat: c.lat, lng: c.lng, src: c.mine ? 'mine' : c.wsrc ? 'want' : 'osm'};
+ const c = linked(); if (c) return {lat: c.lat, lng: c.lng, src: c.mine ? 'mine' : c.wsrc ? 'want' : 'osm', name: c.name};
  const s = byName(name); if (s && num(s.lat)) return {lat: s.lat, lng: s.lng, src: 'mine'};
  if (rec.here) return {lat: rec.here.lat, lng: rec.here.lng, src: rec.here.src};
  return null;
@@ -504,15 +515,25 @@ function locUI() {
  if (!rec) return; const L0 = shopLoc();
  const t = L0 ? {map: '地図で選んだ場所', osm: 'OpenStreetMapにあるお店の場所', mine: '記録済みのお店の場所', want: '行きたいリストのお店の場所', live: '今いる場所', photo: '写真の位置情報'}[L0.src] : 'まだ決まっていません';
  const id = L0 && atlas ? muniOf(L0.lat, L0.lng) : '', w = id ? [prefOf(id), nameOf(id, names)].filter(Boolean).join(' ') : '';
- $('#rLoc').textContent = (w ? w + ' · ' : '') + t; $('#rPick').textContent = L0 ? '地図で直す' : '地図で選ぶ';
- const v = verified(), p = $('#rVer');
+ const ln = L0 && L0.name && nm(L0.name) !== nm($('#rShop').value) ? `（${L0.name}）` : '';
+ $('#rLoc').textContent = (w ? w + ' · ' : '') + t + ln; $('#rPick').textContent = L0 ? '地図で直す' : '地図で選ぶ';
+ const v = verified(), p = $('#rVer'), why = rec.id ? '' : noVer(L0);
  if (v != null) { p.hidden = false; p.className = 'ver'; p.textContent = `実食認証：お店から約${v}mの場所で撮った写真です`; }
  else if (rec.id && rec.v) { p.hidden = false; p.className = dateOk() ? 'ver' : 'ver no'; p.textContent = dateOk() ? '実食認証ずみの記録です' : '日付を変えると、実食認証が外れます（撮った日の記録にだけ付きます）'; }
- else if (rec.here && !dateOk()) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：日付を撮った日から変えています'; }
- else if (rec.here && L0 && ['osm', 'mine'].includes(L0.src)) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：撮った場所とお店が離れているか、前に撮った写真です'; }
+ else if (why) { p.hidden = false; p.className = 'ver no'; p.textContent = '実食認証なし：' + why; }
  else p.hidden = true;
 }
-$('#rHere').onclick = async () => { const tk = rec; if (!tk) return; st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.map = null; findNear(tk); } catch (e) { if (rec === tk) st(geoErr(e)); } };
+/* 実食認証が付かない理由を、そのつど具体的に出す（新しい記録のとき） */
+function noVer(L0) {
+ if (!rec.here) return rec.locErr ? '今いる場所が分からなかったため' : rec.fresh ? '' : '写真に撮った場所が入っていないため（その場で「一杯を撮る」で撮ると付きます）';
+ if (!dateOk()) return '日付を撮った日から変えています';
+ if (!(rec.here.src === 'photo' || (rec.here.src === 'live' && rec.fresh))) return '前に撮った写真のため（お店で「一杯を撮る」で撮ると付きます）';
+ if (!L0 || !$('#rShop').value.trim()) return '';
+ if (L0.src === 'map') return '地図で決めた場所には付きません。下の候補にお店があれば押してください';
+ if (!['osm', 'mine'].includes(L0.src)) return rec.pool && rec.pool.length ? '地図のデータにあるお店と結びついていません。下の候補に食べたお店があれば押してください' : 'このお店が地図のデータ（OpenStreetMap）に見つかりませんでした';
+ return `撮った場所とお店が約${Math.round(km(rec.here, L0) * 1000)}m離れています`;
+}
+$('#rHere').onclick = async () => { const tk = rec; if (!tk) return; st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.locErr = false; tk.map = null; findNear(tk); } catch (e) { if (rec === tk) st(geoErr(e)); } };
 const curParts = () => cfg().items.filter(i => rec.parts[i.k]).map(i => ({k: i.k, n: i.n, w: i.w, v: rec.parts[i.k]}));
 function scUI() {
  if (!rec) return; const c = cfg(), it = rec.mode === 'items';
@@ -545,8 +566,10 @@ async function save(later) {
  let score = +$('#rSc').value || 80, parts = [], pend = 0;
  if (later) { score = 0; pend = 1; }
  else if (r.mode === 'items') { parts = curParts(); if (parts.length) score = calc(parts); else if (r.pend) { score = 0; pend = 1; } else { toast('どれか1つの項目に★をつけてください。あとで採点するなら、上の「採点はあとで」を押してください'); return; } }
- const L0 = shopLoc(), v = verified(), osm = r.cand && nm(r.cand.name) === nm(name) && r.cand.osm ? r.cand.osm : '';
- const old = (osm && [...S.shops.values()].find(s => s.osm === osm)) || byName(name);
+ const L0 = shopLoc(), v = verified(), lc = r.map ? null : linked(), osm = lc && lc.osm || '';
+ /* 同じ名前でも、別の支店（地図のデータで別のお店・300m以上離れたお店）にはまとめない */
+ let old = (lc && lc.sid && S.shops.get(lc.sid)) || (osm && [...S.shops.values()].find(s => s.osm === osm)) || null;
+ if (!old) { const bn = byName(name); if (bn && (!osm || (!bn.osm && (!num(bn.lat) || km(bn, lc) < 0.3)))) old = bn; }
  const s = old ? {...old} : {id: nid(), name, lat: null, lng: null, pref: '', area: '', muni: '', osm: '', ts: Date.now()}; const was = JSON.stringify(s);
  if (L0 && (L0.src === 'map' || !num(s.lat) || (L0.src === 'osm' && !s.osm)) && (s.lat !== L0.lat || s.lng !== L0.lng)) Object.assign(s, {lat: L0.lat, lng: L0.lng, muni: '', pref: '', area: ''});
  if (osm && !s.osm) s.osm = osm;
@@ -562,7 +585,7 @@ async function save(later) {
  const g1 = gains(), nw = [...g1].filter(([k]) => !g0.has(k)).map(([, t]) => t);
  const sA = agg(S).find(x => x.id === s.id), vn = !r.id && sA && sA.bowls.filter(x => x.date === b.date).length === 1 ? visits(sA) : 0;
  const tg = [vn >= 2 ? `${vn}回目` : '', b.v && !r.id ? '実食認証つき' : ''].filter(Boolean).join('・');
- let m = num(s.lat) ? `「${name}」を${pend ? '保存しました。採点はあとでどうぞ' : '記録しました'}${tg ? `（${tg}）` : ''}` : `「${name}」を記録しました${tg ? `（${tg}）` : ''}。場所はお店のカードから決められます`;
+ let m = num(s.lat) ? `「${s.name}」を${pend ? '保存しました。採点はあとでどうぞ' : '記録しました'}${tg ? `（${tg}）` : ''}` : `「${s.name}」を記録しました${tg ? `（${tg}）` : ''}。場所はお店のカードから決められます`;
  if (keep.length < ws.length) m += '。行きたいリストから外しました';
  if (nw.length) m += '　' + nw.join('　');
  toast(m); render(); enrich();

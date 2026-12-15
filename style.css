@@ -173,6 +173,8 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .stars{display:flex}
 .stars button{width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--pb);padding:0}
 .stars button[aria-pressed=true]{color:var(--yel)}
+.stars button.hf{background:linear-gradient(90deg,var(--yel) 50%,var(--pb) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sth{margin:6px 0 0;font-size:12px;color:var(--mut)}
 .f .lk,.rkc{align-self:flex-start;min-height:44px;font-size:14px}
 .sci{display:grid;grid-template-columns:minmax(0,1fr) 8.5em 44px;gap:6px;align-items:center;margin-bottom:6px}
 .loctx{margin:0;font-weight:400;font-size:14px}

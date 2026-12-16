@@ -209,7 +209,7 @@ async function rmWant(id, quiet) {
 
 function render() {
  iabUI();
- demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI();
+ demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI(); camUI();
  const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
  $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
  renderPins(F);
@@ -921,6 +921,16 @@ function bkUI() {
  $('#bkInfo').textContent = at ? `前回のバックアップ：${fd(ymd(at))}（${nw ? `そのあと${nw}杯記録` : 'そのあとの記録はありません'}）` : total ? 'まだ書き出したことがありません' : '';
 }
 $('#bkGo').onclick = () => $('#exp').click();
+/* カメラの位置情報の案内：写真に撮った場所が残っていれば、将来の「昔の写真で実食認証」で使える。
+   スマホで1杯以上記録した人に、ほかの案内が出ていないときに一度だけ出す */
+const isAndroid = () => /Android/.test(navigator.userAgent);
+function camUI() {
+ const k = isIOS() ? '設定アプリ →「プライバシーとセキュリティ」→「位置情報サービス」→「カメラ」を「このAppの使用中のみ許可」にし、「正確な位置情報」もオンにします。' : isAndroid() ? 'カメラアプリの設定にある「位置情報を保存」や「位置タグ」（機種によって名前が違います）をオンにします。' : '';
+ const show = ready && !demo && !!k && S.bowls.size > 0 && !S.meta.camOk && $('#first').hidden && $('#bk').hidden;
+ $('#camTip').hidden = !show;
+ if (show) $('#camT').textContent = '写真に撮った場所を残しておきましょう。今後予定している「昔の写真で実食認証」で使えます。' + k;
+}
+$('#camOk').onclick = async () => { await saveMeta({camOk: true}); render(); };
 $('#bkX').onclick = async () => { await saveMeta({bkSnooze: {t: Date.now(), n: bkState().nw}}); render(); toast('7日たつか、あと5杯記録したら、またお知らせします'); };
 $('#imp').onclick = () => { $('#impF').value = ''; $('#impF').click(); };
 const cleanShop = s => s && typeof s.id === 'string' && s.name ? {id: str(s.id, 40), name: str(s.name, 60), lat: inJp(s.lat, s.lng) ? s.lat : null, lng: inJp(s.lat, s.lng) ? s.lng : null, pref: PREF.includes(s.pref) ? s.pref : '', area: str(s.area, 30), muni: /^\d{5}$|^-$/.test(s.muni || '') ? s.muni : '', osm: /^(node|way|relation)\/\d+$/.test(s.osm || '') ? s.osm : '', ts: num(s.ts) ? s.ts : Date.now(), ...(s.va && inJp(s.va.lat, s.va.lng) && ['osm', 'ev'].includes(s.va.k) ? {va: {lat: s.va.lat, lng: s.va.lng, k: s.va.k}} : {})} : null;

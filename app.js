@@ -440,7 +440,15 @@ $('#cam').onchange = () => { const f = $('#cam').files[0]; if (f) openNew(f, tru
 $('#file').onchange = () => { const f = $('#file').files[0]; if (f) openNew(f); };
 function loadImg(src) { return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = src; }); }
 function cut(im, max, sq) { const w = im.naturalWidth, h = im.naturalHeight; let sx = 0, sy = 0, sw = w, sh = h; if (sq) { const m = Math.min(w, h); sx = (w - m) / 2; sy = (h - m) / 2; sw = sh = m; } const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k)); c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }
-function exif(buf) { const v = new DataView(buf); if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return {}; let o = 2; while (o + 10 < v.byteLength) { const mk = v.getUint16(o); if ((mk & 0xFF00) !== 0xFF00) break; const len = v.getUint16(o + 2); if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiff(v, o + 10); o += 2 + len; } return {}; }
+function exif(buf) {
+ const v = new DataView(buf); if (v.byteLength < 12) return {};
+ if (v.getUint16(0) === 0xFFD8) { let o = 2; while (o + 10 < v.byteLength) { const mk = v.getUint16(o); if ((mk & 0xFF00) !== 0xFF00) break; const len = v.getUint16(o + 2); if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiff(v, o + 10); o += 2 + len; } return {}; }
+ /* HEIC（iPhoneの写真の形式）：中にある「Exif」の印と、そのあとのTIFFの頭を探して読む */
+ if (v.getUint32(4) !== 0x66747970) return {};
+ const b = new Uint8Array(buf), n = Math.min(b.length - 10, 8e6);
+ for (let i = 8; i < n; i++) if (b[i] === 0x45 && b[i + 1] === 0x78 && b[i + 2] === 0x69 && b[i + 3] === 0x66 && b[i + 4] === 0 && b[i + 5] === 0 && ((b[i + 6] === 0x49 && b[i + 7] === 0x49 && b[i + 8] === 0x2A && b[i + 9] === 0) || (b[i + 6] === 0x4D && b[i + 7] === 0x4D && b[i + 8] === 0 && b[i + 9] === 0x2A))) return tiff(v, i + 6);
+ return {};
+}
 function tiff(v, t) {
  const le = v.getUint16(t) === 0x4949, u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
  const ifd = p => { const n = u16(t + p), r = {}; for (let i = 0; i < n; i++) { const e = t + p + 2 + i * 12; r[u16(e)] = {ty: u16(e + 2), n: u32(e + 4), o: e + 8}; } return r; };
@@ -456,8 +464,9 @@ function st(t, busy) { const p = $('#rSt'); p.textContent = t || ''; p.classList
 async function openNew(f, cam) {
  let im, url = URL.createObjectURL(f); try { im = await loadImg(url); } catch (e) { URL.revokeObjectURL(url); toast('この写真は読み込めませんでした。JPEGかPNGの写真で試してください。'); return; }
  let ex = {}; try { ex = exif(await f.arrayBuffer()); } catch (e) {}
- /* カメラで撮った写真は、いまその場で撮ったもの */
- const now = Date.now(), fresh = !!cam || (ex.time ? Math.abs(now - ex.time) < 20 * 60e3 : now - (f.lastModified || 0) < 5 * 60e3);
+ /* カメラで撮った写真は、いまその場で撮ったもの。写真から選んだときは、写真の中の撮影日時が20分以内のときだけ。
+    ファイルの日時は使わない（iPhoneのSafariは選んだ時刻になるため、古い写真を今撮ったと誤解してしまう） */
+ const now = Date.now(), fresh = !!cam || (ex.time ? Math.abs(now - ex.time) < 20 * 60e3 : false);
  rec = {id: null, ts: null, img: cut(im, 320, true).toDataURL('image/jpeg', .72), style: '', here: null, ev: null, found: null, cand: null, cands: null, map: null, fresh, touched: new Set(), oldSid: null, mode: cfg().mode, parts: {}, v: 0, vd: null, pr: 0, wt: 0, pend: 0};
  URL.revokeObjectURL(url);
  /* rec.ev：実食認証の証拠になる「撮った場所」。写真の位置情報か、その場で撮ったときの今いる場所。あとから直せない */

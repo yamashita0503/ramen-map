@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>写真の情報チェック｜麺歴</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--red:#c8161d;--mut:light-dark(#6b645c,#b5ada3);--line:light-dark(#e6dfd5,#3a342e)}
+body{margin:0;font:15px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif;background:light-dark(#fbf7f0,#1b1815);color:light-dark(#161412,#f3eee7)}
+header{background:var(--red);color:#fff;padding:14px 16px}header a{color:#fff;font-size:13px}h1{font-size:20px;margin:4px 0 0}
+main{max-width:640px;margin:0 auto;padding:12px 16px 40px}.mut{color:var(--mut);font-size:13px}
+.btn{display:block;width:100%;min-height:48px;margin:10px 0;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 16px system-ui,sans-serif}
+.btn.sub{background:light-dark(#fff,#2a2622);color:inherit;border:1.5px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.ok{color:light-dark(#1d7a35,#7bd88f);font-weight:700}.ng{color:var(--red);font-weight:700}#sum{font-weight:700;font-size:16px;margin-top:14px}
+</style>
+</head>
+<body>
+<header><a href="./">← 麺歴にもどる</a><h1>写真の情報チェック</h1></header>
+<main>
+<p>選んだ写真に「撮った日」と「撮った場所」が入っているかを調べます。写真はどこにも送りません。場所は「あり・なし」だけを出し、地名や数字は出しません。</p>
+<button id="a" class="btn" type="button">写真を選ぶ（A：アプリと同じ選び方）</button>
+<button id="b" class="btn sub" type="button">写真を選ぶ（B：別の選び方）</button>
+<p class="mut">どちらも何枚でもまとめて選べます。iPhoneでは、出てきたメニューで「写真ライブラリ」を選んでください。</p>
+<input id="fa" type="file" accept="image/*" multiple hidden>
+<input id="fb" type="file" multiple hidden>
+<p id="sum"></p>
+<table hidden id="tb"><thead><tr><th>選び方</th><th>形式</th><th>撮った日</th><th>撮った場所</th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+'use strict';
+const inJp = (la, ln) => isFinite(la) && isFinite(ln) && !(la === 0 && ln === 0);
+function exif(buf) {
+ const v = new DataView(buf); if (v.byteLength < 12) return {};
+ if (v.getUint16(0) === 0xFFD8) { let o = 2; while (o + 10 < v.byteLength) { const mk = v.getUint16(o); if ((mk & 0xFF00) !== 0xFF00) break; const len = v.getUint16(o + 2); if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return tiff(v, o + 10); o += 2 + len; } return {}; }
+ /* HEIC（iPhoneの写真の形式）：中にある「Exif」の印と、そのあとのTIFFの頭を探して読む */
+ if (v.getUint32(4) !== 0x66747970) return {};
+ const b = new Uint8Array(buf), n = Math.min(b.length - 10, 8e6);
+ for (let i = 8; i < n; i++) if (b[i] === 0x45 && b[i + 1] === 0x78 && b[i + 2] === 0x69 && b[i + 3] === 0x66 && b[i + 4] === 0 && b[i + 5] === 0 && ((b[i + 6] === 0x49 && b[i + 7] === 0x49 && b[i + 8] === 0x2A && b[i + 9] === 0) || (b[i + 6] === 0x4D && b[i + 7] === 0x4D && b[i + 8] === 0 && b[i + 9] === 0x2A))) return tiff(v, i + 6);
+ return {};
+}
+function tiff(v, t) {
+ const le = v.getUint16(t) === 0x4949, u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+ const ifd = p => { const n = u16(t + p), r = {}; for (let i = 0; i < n; i++) { const e = t + p + 2 + i * 12; r[u16(e)] = {ty: u16(e + 2), n: u32(e + 4), o: e + 8}; } return r; };
+ const val = e => { const sz = {1:1,2:1,3:2,4:4,5:8,7:1}[e.ty] || 1, p = sz * e.n > 4 ? t + u32(e.o) : e.o; if (e.ty === 2) { let s = ''; for (let i = 0; i < e.n - 1; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; } if (e.ty === 5) { const a = []; for (let i = 0; i < e.n; i++) a.push(u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); return a; } if (e.ty === 3) return u16(p); if (e.ty === 4) return u32(p); return null; };
+ const out = {}, i0 = ifd(u32(t + 4)); let ds = '';
+ if (i0[0x8769]) { const x = ifd(val(i0[0x8769])); if (x[0x9003]) ds = val(x[0x9003]); } if (!ds && i0[0x132]) ds = val(i0[0x132]);
+ const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(ds || '');
+ if (m) { out.date = `${m[1]}-${m[2]}-${m[3]}`; out.time = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(); }
+ if (i0[0x8825]) { const g = ifd(val(i0[0x8825])); if (g[2] && g[4]) { const dm = a => a[0] + a[1] / 60 + a[2] / 3600; let la = dm(val(g[2])), ln = dm(val(g[4])); if (g[1] && val(g[1]) === 'S') la = -la; if (g[3] && val(g[3]) === 'W') ln = -ln; if (inJp(la, ln)) { out.lat = la; out.lng = ln; } } }
+ return out;
+}
+function kind(buf) { const v = new DataView(buf); if (v.byteLength < 12) return 'その他'; if (v.getUint16(0) === 0xFFD8) return 'JPEG'; if (v.getUint32(0) === 0x89504E47) return 'PNG'; if (v.getUint32(4) === 0x66747970) { const br = String.fromCharCode(...new Uint8Array(buf, 8, 4)); return /hei|hev|mif/.test(br) ? 'HEIC' : br; } return 'その他'; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+let all = [];
+async function check(files, how) {
+ for (const f of files) {
+  let k = '?', ex = {};
+  try { const buf = await f.arrayBuffer(); k = kind(buf); try { ex = exif(buf); } catch (e) {} } catch (e) { k = '読めない'; }
+  all.push({how, k: k + (f.type ? '' : '（種類なし）'), date: ex.date || '', loc: ex.lat != null });
+ }
+ const n = all.length, loc = all.filter(r => r.loc).length;
+ document.getElementById('sum').textContent = `${n}枚のうち、撮った場所が入っているのは${loc}枚です`;
+ document.getElementById('tb').hidden = false;
+ document.getElementById('rows').innerHTML = all.map(r => `<tr><td>${esc(r.how)}</td><td>${esc(r.k)}</td><td>${r.date ? esc(r.date) : '<span class="ng">なし</span>'}</td><td>${r.loc ? '<span class="ok">あり</span>' : '<span class="ng">なし</span>'}</td></tr>`).join('');
+}
+const pick = (btn, inp, how) => { document.getElementById(btn).onclick = () => { const i = document.getElementById(inp); i.value = ''; i.click(); }; document.getElementById(inp).onchange = e => check([...e.target.files], how); };
+pick('a', 'fa', 'A'); pick('b', 'fb', 'B');
+</script>
+</body>
+</html>

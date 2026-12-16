@@ -773,13 +773,13 @@ function frame(ctx, W, H, title, sub) {
  ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
  ctx.font = `400 60px ${FONT_D}`; ctx.fillText(fitTx(ctx, title, W - 120), 60, 120);
  ctx.font = `400 30px ${FONT_G}`; ctx.fillText(fitTx(ctx, sub, W - 120), 60, 178);
- ctx.fillStyle = '#c8161d'; ctx.font = `400 46px ${FONT_D}`; ctx.fillText('麺歴', 60, H - 52);
- ctx.fillStyle = '#6b645c'; ctx.font = `400 22px ${FONT_G}`; ctx.textAlign = 'right'; ctx.fillText(fitTx(ctx, APP_URL.replace(/^https?:\/\//, ''), W - 460), W - 60, H - 60); ctx.textAlign = 'left';
+ ctx.fillStyle = '#c8161d'; ctx.font = `400 46px ${FONT_D}`; ctx.fillText('麺歴', 60, H - 52); const bw = ctx.measureText('麺歴').width; ctx.fillStyle = '#161412'; ctx.font = `700 22px ${FONT_G}`; ctx.fillText('一杯ずつ、麺歴を刻め。', 60 + bw + 16, H - 58);
+ ctx.fillStyle = '#6b645c'; ctx.font = `400 22px ${FONT_G}`; ctx.textAlign = 'right'; ctx.fillText(fitTx(ctx, APP_URL.replace(/^https?:\/\//, ''), W - 560), W - 60, H - 60); ctx.textAlign = 'left';
 }
 async function rankImage() {
  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
  const rows = RK.slice(0, 8), ki = rkItem(), title = rkTitle(), sub = `${A.length}軒・${A.reduce((n, s) => n + s.bowls.length, 0)}杯の中から　自分で決めた採点で`;
- await fontsReady(title + sub + rows.map(r => r.s.name + r.b.dish + where(r.s)).join('') + '0123456789点位麺歴/5…・実食');
+ await fontsReady(title + sub + rows.map(r => r.s.name + r.b.dish + where(r.s)).join('') + '0123456789点位麺歴/5…・実食一杯ずつ、麺歴を刻め。');
  frame(ctx, W, H, title, sub);
  const y0 = 262, rh = 126;
  for (let i = 0; i < rows.length; i++) {
@@ -884,7 +884,7 @@ async function mapImage() {
  await loadAtlas(); visit();
  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
  const bowls = A.reduce((n, s) => n + s.bowls.length, 0), title = 'ラーメン制覇マップ', sub = `${stPrefs.size}都道府県・${stCodes.size}市区町村・${bowls}杯`;
- await fontsReady(title + sub + '麺歴');
+ await fontsReady(title + sub + '麺歴一杯ずつ、麺歴を刻め。');
  frame(ctx, W, H, title, sub);
  const v = smBox(), bx = 60, by = 262, bw = W - 120, bh = H - 262 - 130, k = Math.min(bw / v[2], bh / v[3]), ox = bx + (bw - v[2] * k) / 2 - v[0] * k, oy = by + (bh - v[3] * k) / 2 - v[1] * k;
  ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip(); ctx.setTransform(k, 0, 0, k, ox, oy);

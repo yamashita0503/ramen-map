@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>麺歴（めんれき）｜食べた一杯で埋まるラーメン地図</title>
-<meta name="description" content="麺歴（めんれき）は、ラーメンを撮るだけで、近くのお店が自動で入るラーメン記録アプリ。自分で決めた項目で採点して、系統別・項目別のランキングと制覇マップを作れます。">
+<meta name="description" content="一杯ずつ、麺歴を刻め。麺歴（めんれき）は、ラーメンを撮るだけで、近くのお店が自動で入るラーメン記録アプリ。自分で決めた項目で採点して、系統別・項目別のランキングと制覇マップを作れます。">
 <meta name="theme-color" content="#c8161d">
 <meta property="og:title" content="麺歴（めんれき）｜食べた一杯で埋まるラーメン地図">
-<meta property="og:description" content="撮るだけで記録。自分の採点で作るラーメンランキングと制覇マップ。">
+<meta property="og:description" content="一杯ずつ、麺歴を刻め。撮るだけで、食べた一杯が地図とランキングに残る。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://yamashita0503.github.io/ramen-map/icons/og.png?v=2">
+<meta property="og:image" content="https://yamashita0503.github.io/ramen-map/icons/og.png?v=3">
 <meta property="og:url" content="https://yamashita0503.github.io/ramen-map/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,17 +21,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=17" defer></script>
+<script src="app.js?v=18" defer></script>
 </head>
 <body>
 <header class="head">
- <div class="hin"><h1>麺歴</h1></div>
+ <div class="hin"><h1>麺歴</h1><p class="tag">一杯ずつ、麺歴を刻め。</p></div>
  <nav id="nav" aria-label="画面"><button type="button" data-v="map">地図</button><button type="button" data-v="ranking">ランキング</button><button type="button" data-v="stats">制覇</button></nav>
 </header>
 <main>
- <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、自分の記録に切り替わります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
+ <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、あなたの麺歴が始まります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
  <p id="first" class="bar" hidden>記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。<button id="firstOk" class="lk" type="button">わかった</button></p>
  <p id="bk" class="bar" hidden><span id="bkT"></span><button id="bkGo" class="lk" type="button">今すぐ書き出す</button><button id="bkX" class="lk" type="button">あとで</button></p>
  <p id="camTip" class="bar" hidden><span id="camT"></span><a class="lk" href="privacy.html#cam">くわしく</a><button id="camOk" class="lk" type="button">わかった</button></p>

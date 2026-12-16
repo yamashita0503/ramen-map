@@ -461,6 +461,7 @@ function tiff(v, t) {
  return out;
 }
 function st(t, busy) { const p = $('#rSt'); p.textContent = t || ''; p.classList.toggle('busy', !!busy); }
+const isIOS = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 async function openNew(f, cam) {
  let im, url = URL.createObjectURL(f); try { im = await loadImg(url); } catch (e) { URL.revokeObjectURL(url); toast('この写真は読み込めませんでした。JPEGかPNGの写真で試してください。'); return; }
  let ex = {}; try { ex = exif(await f.arrayBuffer()); } catch (e) {}
@@ -476,7 +477,8 @@ async function openNew(f, cam) {
  const tk = rec;
  Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
  if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; } catch (e) { if (rec !== tk) return; tk.locErr = true; st(geoErr(e)); locUI(); return; } }
- if (tk.here) findNear(tk); else st('この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。');
+ /* iPhoneのSafariは、写真を選ぶと撮った場所を消して渡す（2026-12に実機で確認） */
+ if (tk.here) findNear(tk); else st((isIOS() ? 'iPhoneのSafariでは、写真を選ぶと撮った場所が消されるため、この写真の場所は分かりません。' : 'この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。') + 'お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。' + (isIOS() ? '実食認証は、お店で「一杯を撮る」から撮ると付きます。' : ''));
 }
 /* 今いる場所の誤差が大きいほど広く探す。誤差の円の中のお店は、どれも「いるかもしれない店」として扱う */
 async function findNear(tk) {

@@ -1033,7 +1033,7 @@ async function onSession(ses) {
  }
  if (u && !acLinked()) { SY = {uid: u.id, cur: '', at: 0}; SQ = {}; SI = {}; saveSy(); }
  syUser = u || null; acctUI();
- if (u) { await sync(); if (SY && SY.at && !S.meta.acctHi) { await saveMeta({acctHi: true}); toast('ログインしました。記録はサーバーにも保存されます。'); } }
+ if (u) { await sync(); loadProf().catch(() => {}); if (SY && SY.at && !S.meta.acctHi) { await saveMeta({acctHi: true}); toast('ログインしました。記録はサーバーにも保存されます。'); } }
 }
 
 /* 同期：受け取る → 送る。同期中に呼ばれたら、終わってからもう一度 */
@@ -1147,7 +1147,7 @@ async function getImgs() {
 }
 /* この端末から記録を消す（ログアウトのとき・別のアカウントに切り替えるとき） */
 async function wipeLocal() {
- S.shops.clear(); S.bowls.clear(); await store.clear();
+ S.shops.clear(); S.bowls.clear(); await store.clear(); lsSet(LAV, null);
  const m = {...S.meta}; [...SYNC_META, 'mu', 'bk', 'bkSnooze', 'acctHi'].forEach(k => delete m[k]); S.meta = m; await store.meta();
  sel = null; render();
 }
@@ -1168,7 +1168,7 @@ async function delAcct() {
  if (!await conf('アカウントと、サーバーに保存した記録・写真をすべて消します。元に戻せません。この端末の記録は残ります。', 'アカウントを消す')) return;
  const B = sb.storage.from('bowl-img');
  try {
-  for (;;) { const {data, error} = await B.list(SY.uid, {limit: 1000}); if (error) throw error; if (!data.length) break; const r = await B.remove(data.map(f => SY.uid + '/' + f.name)); if (r.error) throw r.error; if (data.length < 1000) break; }
+  for (const Bk of [B, sb.storage.from('avatar')]) for (;;) { const {data, error} = await Bk.list(SY.uid, {limit: 1000}); if (error) throw error; if (!data.length) break; const r = await Bk.remove(data.map(f => SY.uid + '/' + f.name)); if (r.error) throw r.error; if (data.length < 1000) break; }
   const {error} = await sb.rpc('delete_my_account'); if (error) throw error;
  } catch (e) { toast('消せませんでした。通信を確かめて、もう一度ためしてください。'); return; }
  try { await sb.auth.signOut({scope: 'local'}); } catch (e) {}
@@ -1191,11 +1191,139 @@ function acctUI() {
  $('#acWho').textContent = [m.full_name || m.name || '', syUser.email || ''].filter(Boolean).join('　');
  $('#acSt').textContent = syMsg || (syErr === 'net' ? `通信できず、まだ${n}件を送れていません。電波のよいところで「今すぐ同期」を押してください。` : n ? `送る準備をしています（${n}件）` : SY && SY.at ? `サーバーに保存ずみ（${fdt(SY.at)}に同期）` : '');
  $('#acSync').disabled = !!syBusy;
+ const p = prof(), dm = daime(p);
+ $('#pcIc').innerHTML = pfBowl(p ? p.rim : 0, p ? avUrl(p.av) : '', 56);
+ $('#pcNo').textContent = dm; $('#pcNo').hidden = !dm;
+ $('#pcNick').textContent = p ? p.nick : 'あだ名はまだありません'; $('#pcNick').classList.toggle('mut', !p);
+ $('#pcTi').textContent = p && p.title || ''; $('#pcTi').hidden = !(p && p.title);
+ $('#pfEd').textContent = p ? '変える' : 'あだ名を決める';
 }
 $('#acGo').onclick = login;
 $('#acSync').onclick = () => { syErr = ''; sync(); };
 $('#acOutB').onclick = logout;
 $('#acDel').onclick = delAcct;
+
+/* ---------- プロフィール（ほかの人に見える顔：あだ名・どんぶり・称号） ----------
+   ・サーバーの save_profile / my_profile / delete_profile だけで読み書きする。今は本人しか読めない
+   ・同じあだ名の人が2人以上いると、付けた順に「初代」「2代目」…と出す（番号は使い回さない）
+   ・どんぶりの縁は、見せる称号の格で決まる。中の写真は、自分の記録の写真から選ぶ（avatar/ユーザーID/印.jpg） */
+const LAV = 'ramen-map.avatar';
+const RIMS = [['白無地', '#efefef', ''], ['赤の雷紋', '#a32d2d', '#fcebeb'], ['藍の雷紋', '#185fa5', '#e6f1fb'], ['金の雷紋', '#ba7517', '#fac775'], ['黒漆に金', '#2c2c2c', '#ef9f27'], ['朱塗りに金', '#d85a30', '#fac775'], ['金の龍', '#ef9f27', '#412402']];
+const RIM_K = {sh1: 0, sh10: 1, sh50: 2, sh100: 3, sh300: 4, sh500: 5, sh1000: 6, pf5: 1, pf24: 2, pf47: 3, all10: 3, crown3: 4};
+const rimOf = k => { if (!k) return 0; if (k in RIM_K) return RIM_K[k]; const m = /^st.+?(10|50|100)$/.exec(k); return m ? {10: 1, 50: 2, 100: 3}[m[1]] : 0; };
+const prof = () => SY && SY.prof || null;
+const avUrl = av => { const c = lsGet(LAV); return av && c && c.av === av && okImg(c.url) ? c.url : ''; };
+const daime = p => p && p.of >= 2 ? (p.no === 1 ? '初代' : `${p.no}代目`) : '';
+const toData = bl => new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(''); fr.readAsDataURL(bl); });
+let bwN = 0;
+function pfBowl(rim, img, px) {
+ const [n, c, p] = RIMS[rim] || RIMS[0], id = 'pfc' + (++bwN);
+ return `<svg class="pfb" width="${px}" height="${px}" viewBox="0 0 64 64" role="img" aria-label="${n}のどんぶり"><circle cx="32" cy="32" r="31" fill="${c}"${p ? '' : ' stroke="#b3b3b3"'}/>`
+  + (p ? `<circle cx="32" cy="32" r="27.5" fill="none" stroke="${p}" stroke-width="2.5" stroke-dasharray="3 2.2"/>` : '') + (rim === 6 ? '<circle cx="32" cy="32" r="30" fill="none" stroke="#854f0b"/>' : '')
+  + (okImg(img) ? `<clipPath id="${id}"><circle cx="32" cy="32" r="24"/></clipPath><image href="${img}" x="8" y="8" width="48" height="48" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+   : '<circle cx="32" cy="32" r="24" fill="#fac775"/><path d="M16 34q8-6 16 0t16 0M17 40q8-6 15 0t15 0" stroke="#ef9f27" stroke-width="2" fill="none"/><circle cx="25" cy="25" r="5" fill="#fff"/><path d="M23 25a2 2 0 1 1 3 1" stroke="#ed93b1" stroke-width="1.4" fill="none"/><ellipse cx="39" cy="24" rx="6" ry="4.5" fill="#993c1d"/><rect x="36" y="38" width="9" height="9" rx="1" fill="#2c2c2c" transform="rotate(-12 40 42)"/>')
+  + '</svg>';
+}
+/* あだ名の形をそろえて確かめる（サーバーでも同じように確かめる） */
+const nkNorm = s => String(s || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+const NK_BAD = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>@/\\]/;
+const NK_RES = /麺歴|めんれき|メンレキ|menreki|運営|公式|管理|admin|official|staff|support|supabase|google|ちんこ|チンコ|ちんぽ|チンポ|まんこ|マンコ|sex|fuck|死ね|殺す/;
+function nkCheck(s) {
+ const n = [...s].length;
+ if (n < 2) return 'あだ名は2文字以上にしてください。';
+ if (n > 12) return `あだ名は12文字までです（いま${n}文字）。`;
+ if (NK_BAD.test(s)) return '使えない文字が入っています（< > @ / \\ など）。';
+ if (NK_RES.test(s.replace(/ /g, '').toLowerCase())) return 'そのあだ名は使えません。ほかの名前にしてください。';
+ return '';
+}
+const pfMsg = e => { const m = e && e.message || ''; return /nick_len/.test(m) ? 'あだ名は2〜12文字にしてください。' : /nick_chars/.test(m) ? '使えない文字が入っています。' : /nick_reserved/.test(m) ? 'そのあだ名は使えません。ほかの名前にしてください。' : authErr(e) ? 'ログインが切れています。もう一度ログインしてください。' : '保存できませんでした。通信を確かめて、もう一度ためしてください。'; };
+
+/* サーバーからプロフィールを受け取る。写真が変わっていたら受け取り直す */
+async function loadProf() {
+ if (!sb || !syUser || !SY) return;
+ const {data, error} = await sb.rpc('my_profile'); if (error) return;
+ SY.prof = data || null; saveSy();
+ const p = SY.prof;
+ if (p && p.av && !avUrl(p.av)) {
+  const r = await sb.storage.from('avatar').download(`${SY.uid}/${p.av}.jpg`);
+  if (!r.error && r.data) { const url = await toData(new Blob([r.data], {type: 'image/jpeg'})); if (okImg(url)) lsSet(LAV, {av: p.av, url}); }
+ }
+ acctUI();
+}
+/* 選んだ写真を、まんなかの正方形に切って小さくする */
+function sqJpeg(src, px) {
+ return new Promise((ok, ng) => { const im = new Image(); im.onload = () => { const s = Math.min(im.width, im.height), cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, px, px); cv.toBlob(b => b ? ok(b) : ng(new Error('jpeg')), 'image/jpeg', .85); }; im.onerror = () => ng(new Error('img')); im.src = src; });
+}
+
+let pfD = null;
+function openPf() {
+ if (!syUser || !SY) return;
+ const p = prof() || {}, D = agg(S);
+ const ts = titles(D).done.filter(t => !t.rg).map(t => ({k: t.k, n: t.n, rim: rimOf(t.k), need: t.need})).sort((a, b) => b.rim - a.rim || b.need - a.need);
+ const bs = [...S.bowls.values()].filter(b => okImg(b.img)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.ts - a.ts).slice(0, 60);
+ pfD = {ts, bs, n: D.length, tk: ts.some(t => t.k === p.title_k) ? p.title_k : '', av: p.av || null, img: avUrl(p.av), pick: null};
+ $('#pfIn').value = p.nick || ''; $('#pfDel').hidden = !p.nick; $('#pfErr').hidden = true;
+ $('#pfTis').innerHTML = `<button type="button" class="chip" data-k="">出さない</button>` + ts.map(t => `<button type="button" class="chip" data-k="${esc(t.k)}">${pfBowl(t.rim, '', 20)}${esc(t.n)}</button>`).join('');
+ $('#pfTiNone').hidden = ts.length > 0;
+ const box = $('#pfPhs'); box.textContent = '';
+ const add = (img, lab) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pfPh'; b.setAttribute('aria-label', lab); b.innerHTML = img ? '' : pfBowl(0, '', 44); if (img) { const i = document.createElement('img'); i.src = img; i.alt = ''; b.append(i); } box.append(b); return b; };
+ add('', '絵のどんぶり').dataset.pk = '';
+ if (pfD.img) add(pfD.img, 'いまの写真').dataset.pk = 'cur';
+ bs.forEach((b, i) => { const s = S.shops.get(b.sid); add(b.img, `${s ? s.name : ''} ${b.dish || b.style}`).dataset.pk = String(i); });
+ $('#pfPhNone').hidden = bs.length > 0;
+ pfUI(); $('#dPf').showModal();
+}
+const pfImg = () => pfD.pick === null ? pfD.img : pfD.pick === '' ? '' : pfD.pick === 'cur' ? pfD.img : pfD.bs[+pfD.pick].img;
+function pfUI() {
+ const p = prof(), s = nkNorm($('#pfIn').value), rim = rimOf(pfD.tk), t = pfD.ts.find(x => x.k === pfD.tk), pk = pfD.pick === null ? (pfD.img ? 'cur' : '') : pfD.pick;
+ $('#pvIc').innerHTML = pfBowl(rim, pfImg(), 40);
+ $('#pvNick').textContent = s || 'あだ名';
+ const dm = p && s && nkNorm(p.nick).replace(/ /g, '').toLowerCase() === s.replace(/ /g, '').toLowerCase() ? daime(p) : '';
+ $('#pvNo').textContent = dm; $('#pvNo').hidden = !dm;
+ $('#pvTi').textContent = t ? t.n : ''; $('#pvTi').hidden = !t;
+ $('#pvCnt').textContent = pfD.n + '軒';
+ $$('#pfTis .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === pfD.tk));
+ $$('#pfPhs .pfPh').forEach(b => b.setAttribute('aria-pressed', b.dataset.pk === pk));
+}
+const pfErr = m => { $('#pfErr').textContent = m; $('#pfErr').hidden = !m; };
+$('#pfEd').onclick = openPf;
+$('#pfIn').oninput = () => { pfErr(''); pfUI(); };
+$('#pfTis').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; pfD.tk = b.dataset.k; pfUI(); };
+$('#pfPhs').onclick = e => { const b = e.target.closest('.pfPh'); if (!b) return; pfD.pick = b.dataset.pk; pfUI(); };
+$('#pfX').onclick = $('#pfCancel').onclick = () => $('#dPf').close();
+$('#fPf').onsubmit = async ev => {
+ ev.preventDefault();
+ const s = nkNorm($('#pfIn').value), e = nkCheck(s); if (e) { pfErr(e); $('#pfIn').focus(); return; }
+ const btn = $('#pfOk'), old = prof() && prof().av, t = pfD.ts.find(x => x.k === pfD.tk);
+ let up = null, av = pfD.av, url = pfD.img;
+ btn.disabled = true;
+ try {
+  if (pfD.pick !== null && pfD.pick !== 'cur') {
+   if (pfD.pick === '') { av = null; url = ''; }
+   else { const bl = await sqJpeg(pfImg(), 240); up = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const r = await sb.storage.from('avatar').upload(`${SY.uid}/${up}.jpg`, bl, {contentType: 'image/jpeg', upsert: false}); if (r.error) throw r.error; av = up; url = await toData(bl); }
+  }
+  const {data, error} = await sb.rpc('save_profile', {p_nick: s, p_title_k: t ? t.k : null, p_title: t ? t.n : null, p_rim: rimOf(t && t.k), p_av: av});
+  if (error) throw error;
+  SY.prof = data; saveSy();
+  if (av && okImg(url)) lsSet(LAV, {av, url}); else lsSet(LAV, null);
+  if (old && old !== av) sb.storage.from('avatar').remove([`${SY.uid}/${old}.jpg`]).catch(() => {});
+  acctUI(); $('#dPf').close();
+  toast(`プロフィールを保存しました。${daime(data) ? `あなたは「${daime(data)} ${data.nick}」です。` : ''}`);
+ } catch (err) {
+  if (up) sb.storage.from('avatar').remove([`${SY.uid}/${up}.jpg`]).catch(() => {});
+  pfErr(pfMsg(err));
+ } finally { btn.disabled = false; }
+};
+$('#pfDel').onclick = async () => {
+ if (!await conf('プロフィールを消しますか？あだ名とどんぶりの写真が消えます。同じあだ名をあとで付け直すと、新しい「◯代目」になります。', '消す')) return;
+ const old = prof() && prof().av, btn = $('#pfDel');
+ btn.disabled = true;
+ try { const {error} = await sb.rpc('delete_profile'); if (error) throw error; }
+ catch (e) { pfErr('消せませんでした。通信を確かめて、もう一度ためしてください。'); return; }
+ finally { btn.disabled = false; }
+ if (old) sb.storage.from('avatar').remove([`${SY.uid}/${old}.jpg`]).catch(() => {});
+ SY.prof = null; saveSy(); lsSet(LAV, null); acctUI(); $('#dPf').close(); toast('プロフィールを消しました');
+};
 
 /* ---------- 通知・確認 ---------- */
 let tT = 0, tU = null;

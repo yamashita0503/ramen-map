@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=19" defer></script>
+<script src="app.js?v=20" defer></script>
 </head>
 <body>
 <header class="head">
@@ -103,7 +103,9 @@
     <p class="mut">Googleから受け取るのは、メールアドレスや名前など、ログインに必要なものだけです。<a href="privacy.html#acct">くわしく</a></p>
    </div>
    <div id="acIn" hidden>
-    <p class="acw"><span class="mut">ログイン中</span><b id="acWho"></b></p>
+    <div class="pcard"><span id="pcIc" class="pcIc"></span><div class="pcTx"><small id="pcNo" hidden></small><b id="pcNick"></b><span id="pcTi" class="pti" hidden></span></div><button id="pfEd" type="button" class="btn">変える</button></div>
+    <p class="mut">ほかの人に見えるのは、あだ名・どんぶり・称号・行った店の数だけです。いまはまだ、ほかの人に見える場所はありません。</p>
+    <p class="acw"><span class="mut">ログイン中（自分にだけ表示）</span><b id="acWho"></b></p>
     <p id="acSt" class="mut" role="status"></p>
     <div class="row"><button id="acSync" type="button" class="btn">今すぐ同期</button><button id="acOutB" type="button" class="btn">ログアウト</button></div>
     <p class="mut"><button id="acDel" type="button" class="lk">アカウントを消す</button></p>
@@ -165,6 +167,17 @@
  <div class="f"><span>項目と重み（6つまで）</span><div id="scItems"></div><button type="button" id="scAdd" class="btn">項目を足す</button></div>
  <div class="f"><span>記録するときに最初に出す形</span><div class="seg" id="scMode" role="group" aria-label="最初に出す形"><button type="button" data-m="items">項目ごと</button><button type="button" data-m="simple">ざっくり100点</button></div></div>
  <div class="row"><span class="sp"></span><button type="button" id="scNo" class="btn">やめる</button><button class="btn pri">保存</button></div>
+</form></dialog>
+
+<dialog id="dPf"><form id="fPf" novalidate>
+ <div class="dh"><h3>プロフィール</h3><button type="button" class="x" id="pfX" aria-label="閉じる">×</button></div>
+ <div class="pfPv"><span class="mut">ほかの人からの見え方（ランキングの例）</span><div class="pfRow"><em>12</em><span id="pvIc"></span><span class="pfN"><small id="pvNo" hidden></small><b id="pvNick"></b><span id="pvTi" class="pti" hidden></span></span><span id="pvCnt" class="pfC"></span></div></div>
+ <label class="f">あだ名（2〜12文字）<input id="pfIn" autocomplete="off" maxlength="40" enterkeyhint="done" placeholder="めん太郎"></label>
+ <p id="pfErr" class="pfErr" role="alert" hidden></p>
+ <p class="mut" style="margin:0">ほかの人と同じあだ名でもかまいません。同じあだ名の人がいると、付けた順に「初代」「2代目」…と出ます。</p>
+ <div class="f"><span>見せる称号（称号の格で、どんぶりの縁が変わります）</span><div class="chips wrap" id="pfTis"></div><p id="pfTiNone" class="mut" style="margin:0" hidden>まだ見せられる称号がありません。お店を10軒まわると「麺食い」になり、縁が赤の雷紋になります。</p></div>
+ <div class="f"><span>どんぶりの中の写真（自分の記録の写真から選べます）</span><div class="pfPhs" id="pfPhs"></div><p id="pfPhNone" class="mut" style="margin:0" hidden>写真のある記録がまだありません。</p></div>
+ <div class="row"><button type="button" id="pfDel" class="btn dang">消す</button><span class="sp"></span><button type="button" id="pfCancel" class="btn">やめる</button><button class="btn pri" id="pfOk">保存</button></div>
 </form></dialog>
 
 <dialog id="dCopy"><form method="dialog"><div class="dh"><h3>この文章をコピーしてください</h3></div><textarea id="cpT" readonly></textarea><div class="row"><span class="sp"></span><button class="btn pri">閉じる</button></div></form></dialog>

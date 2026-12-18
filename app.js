@@ -119,12 +119,20 @@ const store = (() => {
   },
   async put(c, o) { if (idb) { try { await run(c, 'readwrite', s => s.put(o)); } catch (e) { toast('保存できませんでした。端末の空き容量を確かめてください。'); } } else lsSave(); },
   async del(c, id) { if (idb) { try { await run(c, 'readwrite', s => s.delete(id)); } catch (e) { toast('消せませんでした'); } } else lsSave(); },
-  async meta() { if (idb) { try { await run('meta', 'readwrite', s => s.put({...S.meta, id: 'meta'})); } catch (e) { toast('設定を保存できませんでした'); } } else lsSave(); }
+  async meta() { if (idb) { try { await run('meta', 'readwrite', s => s.put({...S.meta, id: 'meta'})); } catch (e) { toast('設定を保存できませんでした'); } } else lsSave(); },
+  async clear() { if (idb) { try { await run('shops', 'readwrite', s => s.clear()); await run('bowls', 'readwrite', s => s.clear()); } catch (e) {} } else lsSave(); }
  };
 })();
-async function put(c, o) { S[c].set(o.id, o); render(); await store.put(c, o); }
-async function del(c, id) { S[c].delete(id); render(); await store.del(c, id); }
-async function saveMeta(p) { S.meta = {...S.meta, ...p}; await store.meta(); return true; }
+/* 直した時刻（up）を付けて保存し、ログイン中ならサーバーへ送る列に入れる */
+async function put(c, o) { o.up = Date.now(); S[c].set(o.id, o); render(); await store.put(c, o); mark(c, o.id, o.up); }
+async function del(c, id) { S[c].delete(id); render(); await store.del(c, id); mark(c, id, -Date.now()); }
+/* 端末をまたいで同期する設定：採点のしかた・行きたいリスト・保存したランキング。ほかの設定（案内を閉じたかなど）はこの端末だけ */
+const SYNC_META = ['sc', 'wants', 'got'];
+async function saveMeta(p) {
+ const ch = SYNC_META.filter(k => k in p), t = Date.now();
+ if (ch.length) p = {...p, mu: {...(S.meta.mu || {}), ...Object.fromEntries(ch.map(k => [k, t]))}};
+ S.meta = {...S.meta, ...p}; await store.meta(); ch.forEach(k => mark('meta', k, t)); return true;
+}
 
 /* ---------- 市区町村の判定（jpn-atlas と同じ正積方位図法） ---------- */
 const raw = (l, p) => { const cl = Math.cos(l), cp = Math.cos(p), k = Math.sqrt(2 / (1 + cp * cl)); return [k * cp * Math.sin(l), k * Math.sin(p)]; };
@@ -209,7 +217,7 @@ async function rmWant(id, quiet) {
 
 function render() {
  iabUI();
- demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI(); camUI();
+ demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI(); camUI(); acctUI();
  const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
  $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
  renderPins(F);
@@ -914,7 +922,7 @@ const homeApp = () => navigator.standalone === true || (window.matchMedia && mat
 function bkState() { const b = S.meta.bk, at = b && num(b.at) ? b.at : 0, bs = [...S.bowls.values()]; return {at, nw: bs.filter(x => (x.ts || 0) > at).length, total: bs.length}; }
 function bkUI() {
  const {at, nw, total} = bkState(), now = Date.now(), z = S.meta.bkSnooze;
- const need = ready && !demo && total > 0 && (at ? nw >= 10 || (nw > 0 && now - at >= 30 * 864e5) : total >= 3);
+ const need = ready && !demo && !syUser && total > 0 && (at ? nw >= 10 || (nw > 0 && now - at >= 30 * 864e5) : total >= 3);
  const snoozed = z && num(z.t) && now - z.t < 7 * 864e5 && nw < (z.n || 0) + 5;
  $('#bk').hidden = !need || !!snoozed || !$('#first').hidden;
  if (!$('#bk').hidden) $('#bkT').textContent = (at ? `前のバックアップ（${fd(ymd(at))}）から${nw}杯増えました。` : `記録が${total}杯たまりました。`) + '機種変更やブラウザのデータ削除で消えないよう、書き出して保存しておきましょう。' + (/iPhone|iPad/.test(navigator.userAgent) && !homeApp() ? 'ホーム画面に追加すると、さらに消えにくくなります。' : '');
@@ -962,6 +970,233 @@ function iabUI() {
 $('#iabGo').onclick = () => { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); location.href = u.toString(); };
 $('#iabX').onclick = () => { iabOff = true; try { sessionStorage.setItem('ramen-map.iab', '1'); } catch (e) {} iabUI(); };
 
+/* ---------- アカウントと同期（Supabase） ----------
+   ログインすると、記録をサーバーにも保存する。ログインしなければ、これまでどおり端末の中だけで動く。
+   ・ここに置くのは公開してよい値だけ（プロジェクトのURLと publishable key）。記録は行単位のセキュリティ（RLS）で本人しか読めない
+   ・端末で直した記録は「送る列」（SQ）に入れ、少し待ってからまとめて送る。受け取るのは前回から変わった分だけ
+   ・同じ記録を2台で直したときは、あとで直したほう（up が大きいほう）を残す
+   ・写真はサーバーの bowl-img に「ユーザーID/記録ID_写真の印.jpg」で置く。写真を撮り直すと印が変わり、古い写真は消す */
+const SBC = {url: 'https://xjywnrojfosfpsimhcgu.supabase.co', key: 'sb_publishable_ZUju8apWHRky1tuRIL6LBA_G6msL8bO'};
+const SB_JS = {src: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js', sri: 'sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7'};
+const LSY = 'ramen-map.sync', LSQ = 'ramen-map.syncq', LSI = 'ramen-map.syncimg', KIND = {shops: 'shop', bowls: 'bowl'}, COLL = {shop: 'shops', bowl: 'bowls', meta: 'meta'};
+const lsGet = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let sb = null, sbP = null, syUser = null, syBusy = null, syAgain = false, syT = 0, syErr = '', syMsg = '', imgBusy = false;
+/* SY：この端末がつながっているアカウント {uid, cur：受け取りの目印, at：最後に同期した時刻}
+   SQ：送る列 {"bowls<TAB>記録ID": 直した時刻（消したときはマイナス）}　SI：サーバーにある写真の印 {記録ID: 印} */
+let SY = lsGet(LSY), SQ = lsGet(LSQ) || {}, SI = lsGet(LSI) || {};
+const acctOn = () => !!(SBC.url && SBC.key);
+const acLinked = () => !!(SY && SY.uid);
+const saveSy = () => { lsSet(LSY, SY); lsSet(LSQ, SQ); lsSet(LSI, SI); };
+function mark(c, id, t) { if (!acLinked()) return; SQ[c + '\t' + id] = t; lsSet(LSQ, SQ); clearTimeout(syT); syT = setTimeout(() => { sync(); }, 2500); }
+const ihash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36) + s.length.toString(36); };
+const imgPath = (id, ih) => `${SY.uid}/${/^[A-Za-z0-9_-]+$/.test(id) ? id : 'h' + ihash(id)}_${ih}.jpg`;
+const okGot = x => x && typeof x.id === 'string' && typeof x.t === 'string' && Array.isArray(x.i);
+const fdt = t => { const d = new Date(t); return `${fd(ymd(t))} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const authErr = e => e && (e.status === 401 || e.code === 'PGRST301' || /JWT|not signed in/i.test(e.message || ''));
+
+function loadSB() {
+ if (!sbP) sbP = new Promise((ok, ng) => { const s = document.createElement('script'); s.src = SB_JS.src; s.integrity = SB_JS.sri; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { s.remove(); ng(new Error('load')); }; document.head.append(s); })
+  .then(() => { sb = window.supabase.createClient(SBC.url, SBC.key, {auth: {flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'menreki-auth'}}); return sb; })
+  .catch(e => { sbP = null; throw e; });
+ return sbP;
+}
+
+/* 起動したとき：Googleから戻ってきたところか、前にログインした端末なら、つなぎ直して同期する */
+async function acctInit() {
+ if (!acctOn()) { acctUI(); return; }
+ // サーバー側で失敗したときは、「#error=…」の形で戻ってくる
+ const h = new URLSearchParams(location.hash.slice(1));
+ if (h.has('error') || h.has('error_description')) {
+  history.replaceState(null, '', location.pathname + location.search + '#stats'); go('stats');
+  toast(h.get('error') === 'access_denied' ? 'ログインを取りやめました' : 'ログインを最後まで終えられませんでした。少し待ってから、もう一度「Googleでログイン」を押してください。');
+ }
+ const q = new URLSearchParams(location.search), back = q.has('code') || q.has('error') || q.has('error_description');
+ if (!back && !acLinked()) { acctUI(); return; }
+ try { await loadSB(); } catch (e) { syErr = 'net'; acctUI(); return; }
+ let ses = null; try { ses = (await sb.auth.getSession()).data.session; } catch (e) {}
+ if (back) {
+  const u = new URL(location.href); ['code', 'error', 'error_code', 'error_description', 'state'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash);
+  if (ses) go('stats'); else toast(q.get('error') === 'access_denied' ? 'ログインを取りやめました' : 'ログインを最後まで終えられませんでした。もう一度「Googleでログイン」を押してください。');
+ }
+ sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') { syUser = null; acctUI(); } else if (s && s.user) syUser = s.user; });
+ document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syUser) sync(); });
+ addEventListener('online', () => { if (syUser) sync(); });
+ await onSession(ses);
+}
+async function onSession(ses) {
+ const u = ses && ses.user;
+ if (u && acLinked() && SY.uid !== u.id) {
+  const keep = await conf('この端末には、前にログインしていた別のアカウントの記録があります。いまのアカウントにも入れますか？「やめる」を選ぶと、この端末の記録を消してから、いまのアカウントの記録を受け取ります。', '入れる');
+  if (!keep) await wipeLocal();
+  SY = null;
+ }
+ if (u && !acLinked()) { SY = {uid: u.id, cur: '', at: 0}; SQ = {}; SI = {}; saveSy(); }
+ syUser = u || null; acctUI();
+ if (u) { await sync(); if (SY && SY.at && !S.meta.acctHi) { await saveMeta({acctHi: true}); toast('ログインしました。記録はサーバーにも保存されます。'); } }
+}
+
+/* 同期：受け取る → 送る。同期中に呼ばれたら、終わってからもう一度 */
+function sync() {
+ if (!sb || !syUser || !acLinked()) return Promise.resolve();
+ if (syBusy) { syAgain = true; return syBusy; }
+ clearTimeout(syT);
+ syBusy = (async () => {
+  try { syErr = ''; syMsg = '同期しています…'; acctUI(); await pull(); await push(); SY.at = Date.now(); }
+  catch (e) { if (authErr(e)) { syUser = null; syErr = 'login'; } else syErr = 'net'; }
+  finally { saveSy(); syBusy = null; syMsg = ''; acctUI(); if (syAgain) { syAgain = false; setTimeout(() => { sync(); }, 300); } else getImgs(); }
+ })();
+ return syBusy;
+}
+async function pull() {
+ const first = !SY.cur;
+ /* 目印より少し前から受け取り直す（ほぼ同時に届いた記録を取りこぼさないため）。同じ記録は二度目は何もしない */
+ const since = first ? '1970-01-01T00:00:00Z' : new Date(Date.parse(SY.cur.slice(0, 19) + 'Z') - 120000).toISOString();
+ const rows = [];
+ for (let from = 0; ; from += 1000) {
+  const {data, error} = await sb.from('records').select('kind,id,data,deleted,up,updated_at').gt('updated_at', since).order('updated_at').order('kind').order('id').range(from, from + 999);
+  if (error) throw error; rows.push(...data); if (data.length < 1000) break;
+ }
+ let max = SY.cur || '', got = 0;
+ for (const r of rows) { if (r.updated_at > max) max = r.updated_at; if (await apply(r, first)) got++; }
+ if (first) queueAll(rows);
+ /* 何も受け取らなかったら、次はサーバーの時計で目印を付け直すため、いちばん古い時刻にしておく */
+ SY.cur = max || '1970-01-01T00:00:00Z';
+ if (got) { if (S.bowls.size && !S.meta.started) await saveMeta({started: true}); render(); enrich(); }
+}
+/* サーバーの1件を端末に入れる。入れたら true */
+async function apply(r, first) {
+ const c = COLL[r.kind]; if (!c) return false;
+ const qk = c + '\t' + r.id, q = SQ[qk];
+ if (q && Math.abs(q) > r.up) return false; // 端末のほうが新しく直している（このあと送る）
+ if (c === 'meta') return applyMeta(r, first);
+ const loc = S[c].get(r.id), lup = loc ? loc.up || loc.ts || 0 : 0;
+ if (loc && lup >= r.up) return false;
+ delete SQ[qk];
+ if (r.deleted) { if (!loc) return false; S[c].delete(r.id); await store.del(c, r.id); if (c === 'bowls') delete SI[r.id]; return true; }
+ const x = c === 'shops' ? cleanShop(r.data) : cleanBowl(r.data); if (!x || x.id !== r.id) return false;
+ x.up = r.up;
+ if (c === 'bowls') { const ih = r.data && typeof r.data.ih === 'string' ? r.data.ih.slice(0, 24) : ''; if (ih) { x.ih = ih; SI[r.id] = ih; if (loc && loc.img && ihash(loc.img) === ih) x.img = loc.img; } else delete SI[r.id]; }
+ S[c].set(x.id, x); await store.put(c, x); return true;
+}
+async function applyMeta(r, first) {
+ const k = r.id; if (!SYNC_META.includes(k)) return false;
+ const lup = (S.meta.mu || {})[k] || 0, raw = r.deleted || !r.data ? null : r.data.v;
+ const val = k === 'wants' ? (Array.isArray(raw) ? raw.slice(0, 300).map(cleanWant).filter(Boolean) : null) : k === 'got' ? (Array.isArray(raw) ? raw.filter(okGot).slice(0, 20) : null) : raw && typeof raw === 'object' ? raw : null;
+ let v = val, up = r.up;
+ /* 初めての同期では、行きたいリストと保存したランキングは、端末とサーバーの両方を合わせる */
+ if (first && k !== 'sc' && Array.isArray(S.meta[k]) && S.meta[k].length) {
+  const mine = S.meta[k], ids = new Set(mine.map(x => x.id)), add = (val || []).filter(x => !ids.has(x.id));
+  v = [...mine, ...add].slice(0, k === 'wants' ? 300 : 20);
+  if (v.length > (val || []).length) { up = Date.now(); SQ['meta\t' + k] = up; }
+ } else if (lup >= r.up) return false;
+ S.meta = {...S.meta, [k]: v, mu: {...(S.meta.mu || {}), [k]: up}};
+ if (up === r.up) delete SQ['meta\t' + k];
+ await store.meta(); return true;
+}
+/* 初めての同期：サーバーにない記録と、端末のほうが新しい記録を、送る列に入れる */
+function queueAll(rows) {
+ const rem = new Map(rows.map(r => [r.kind + '\t' + r.id, r]));
+ for (const c of ['shops', 'bowls']) for (const o of S[c].values()) { const r = rem.get(KIND[c] + '\t' + o.id), u = o.up || o.ts || 1; if (!r || u > r.up) SQ[c + '\t' + o.id] = u; }
+ const mu = {...(S.meta.mu || {})};
+ for (const k of SYNC_META) { if (S.meta[k] == null || SQ['meta\t' + k]) continue; const r = rem.get('meta\t' + k), u = mu[k] || Date.now(); if (!r || u > r.up) { SQ['meta\t' + k] = u; mu[k] = u; } }
+ S.meta = {...S.meta, mu}; store.meta();
+}
+async function push() {
+ const keys = Object.keys(SQ); if (!keys.length) return;
+ const rows = [], snap = {};
+ for (const k of keys) {
+  const t = SQ[k], i = k.indexOf('\t'), c = k.slice(0, i), id = k.slice(i + 1); snap[k] = t;
+  if (c === 'meta') { const v = S.meta[id]; rows.push({kind: 'meta', id, data: v == null ? null : {v}, deleted: v == null, up: Math.abs(t)}); continue; }
+  if (!KIND[c]) { delete SQ[k]; continue; }
+  const o = t > 0 ? S[c].get(id) : null;
+  if (!o) { if (c === 'bowls' && SI[id]) await imgDel(id); rows.push({kind: KIND[c], id, data: null, deleted: true, up: Math.abs(t)}); continue; }
+  const d = {...o}; delete d.img; delete d.up; delete d.ih;
+  if (c === 'bowls') { const ih = o.img ? ihash(o.img) : o.ih || ''; if (ih) { d.ih = ih; if (o.img && SI[id] !== ih) await imgUp(id, o.img, ih); } else if (SI[id]) await imgDel(id); }
+  rows.push({kind: KIND[c], id, data: d, deleted: false, up: o.up || Math.abs(t)});
+ }
+ for (let i = 0; i < rows.length; i += 100) {
+  const part = rows.slice(i, i + 100), {error} = await sb.rpc('push_records', {rows: part}); if (error) throw error;
+  for (const r of part) { const k = COLL[r.kind] + '\t' + r.id; if (SQ[k] === snap[k]) delete SQ[k]; }
+  lsSet(LSQ, SQ);
+ }
+}
+async function imgUp(id, img, ih) {
+ const blob = await (await fetch(img)).blob();
+ const {error} = await sb.storage.from('bowl-img').upload(imgPath(id, ih), blob, {upsert: true, contentType: 'image/jpeg'}); if (error) throw error;
+ const old = SI[id]; SI[id] = ih; lsSet(LSI, SI);
+ if (old && old !== ih) await sb.storage.from('bowl-img').remove([imgPath(id, old)]);
+}
+async function imgDel(id) { const ih = SI[id]; if (!ih) return; const {error} = await sb.storage.from('bowl-img').remove([imgPath(id, ih)]); if (error) throw error; delete SI[id]; lsSet(LSI, SI); }
+/* ほかの端末で撮った写真を受け取る（4枚ずつ並べて） */
+const imgMiss = new Set();
+async function getImgs() {
+ if (imgBusy || !sb || !syUser) return;
+ const need = [...S.bowls.values()].filter(b => b.ih && !b.img && !imgMiss.has(b.id + b.ih)); if (!need.length) return;
+ imgBusy = true; let n = 0;
+ const one = async b => {
+  const {data, error} = await sb.storage.from('bowl-img').download(imgPath(b.id, b.ih));
+  n++; if (n % 4 === 0) { syMsg = `写真を受け取っています（${n}/${need.length}）`; acctUI(); }
+  if (error || !data) { imgMiss.add(b.id + b.ih); return; }
+  const url = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(''); fr.readAsDataURL(new Blob([data], {type: 'image/jpeg'})); });
+  const cur = S.bowls.get(b.id); if (!cur || cur.ih !== b.ih || cur.img || !okImg(url)) return;
+  const x = {...cur, img: url}; S.bowls.set(x.id, x); await store.put('bowls', x);
+ };
+ try { for (let i = 0; i < need.length; i += 4) { await Promise.all(need.slice(i, i + 4).map(b => one(b).catch(() => imgMiss.add(b.id + b.ih)))); if (i % 20 === 0) render(); } }
+ finally { imgBusy = false; syMsg = ''; render(); }
+}
+/* この端末から記録を消す（ログアウトのとき・別のアカウントに切り替えるとき） */
+async function wipeLocal() {
+ S.shops.clear(); S.bowls.clear(); await store.clear();
+ const m = {...S.meta}; [...SYNC_META, 'mu', 'bk', 'bkSnooze', 'acctHi'].forEach(k => delete m[k]); S.meta = m; await store.meta();
+ sel = null; render();
+}
+async function login() {
+ if (IAB) { toast(`${IAB}の中ではGoogleでログインできません。SafariやChromeで開き直してください。`); return; }
+ const b = $('#acGo'); b.disabled = true;
+ try { await loadSB(); const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: APP_URL}}); if (error) throw error; }
+ catch (e) { b.disabled = false; toast('ログインを始められませんでした。通信を確かめてください。'); }
+}
+async function logout() {
+ if (!await conf('ログアウトすると、この端末からは記録が消えます。記録はサーバーに残っていて、もう一度ログインすると戻ります。', 'ログアウト')) return;
+ await sync();
+ if (Object.keys(SQ).length) { toast('まだサーバーに送れていない記録があります。通信できるところで、もう一度ためしてください。'); return; }
+ try { await sb.auth.signOut({scope: 'local'}); } catch (e) {}
+ SY = null; SQ = {}; SI = {}; saveSy(); syUser = null; await wipeLocal(); toast('ログアウトしました');
+}
+async function delAcct() {
+ if (!await conf('アカウントと、サーバーに保存した記録・写真をすべて消します。元に戻せません。この端末の記録は残ります。', 'アカウントを消す')) return;
+ const B = sb.storage.from('bowl-img');
+ try {
+  for (;;) { const {data, error} = await B.list(SY.uid, {limit: 1000}); if (error) throw error; if (!data.length) break; const r = await B.remove(data.map(f => SY.uid + '/' + f.name)); if (r.error) throw r.error; if (data.length < 1000) break; }
+  const {error} = await sb.rpc('delete_my_account'); if (error) throw error;
+ } catch (e) { toast('消せませんでした。通信を確かめて、もう一度ためしてください。'); return; }
+ try { await sb.auth.signOut({scope: 'local'}); } catch (e) {}
+ SY = null; SQ = {}; SI = {}; saveSy(); syUser = null; render(); toast('アカウントを消しました。この端末の記録は残っています。');
+}
+function acctUI() {
+ const box = $('#acct'); if (!box) return;
+ const inn = !!syUser, lost = !inn && acLinked();
+ $('#bkLead').textContent = inn ? '記録はサーバーにも保存されています。念のため、ファイルに書き出しておくこともできます。' : '記録はこの端末のブラウザの中だけにあります。機種変更やブラウザのデータ削除で消えるので、ときどき書き出して保存してください。';
+ if (acctOn()) $('#firstT').textContent = inn ? '記録はサーバーにも保存されています。' : '記録はこの端末のブラウザの中だけに保存されます。「制覇」画面からGoogleでログインすると、サーバーにも保存されて、機種変更をしても消えません。';
+ box.hidden = !acctOn(); if (box.hidden) return;
+ $('#acOut').hidden = inn; $('#acIn').hidden = !inn;
+ if (!inn) {
+  const n = Object.keys(SQ).length;
+  $('#acLead').textContent = lost ? `ログインが切れています。もう一度ログインすると、${n ? `この端末で付けた${n}件の記録も` : '記録が'}サーバーに保存されます。` : 'ログインすると、記録がサーバーにも保存されます。機種変更やブラウザのデータ削除でも消えず、ほかのスマホやパソコンでも同じ記録を使えます。';
+  $('#acGo').textContent = lost ? 'もう一度ログイン' : 'Googleでログイン';
+  return;
+ }
+ const m = syUser.user_metadata || {}, n = Object.keys(SQ).length;
+ $('#acWho').textContent = [m.full_name || m.name || '', syUser.email || ''].filter(Boolean).join('　');
+ $('#acSt').textContent = syMsg || (syErr === 'net' ? `通信できず、まだ${n}件を送れていません。電波のよいところで「今すぐ同期」を押してください。` : n ? `送る準備をしています（${n}件）` : SY && SY.at ? `サーバーに保存ずみ（${fdt(SY.at)}に同期）` : '');
+ $('#acSync').disabled = !!syBusy;
+}
+$('#acGo').onclick = login;
+$('#acSync').onclick = () => { syErr = ''; sync(); };
+$('#acOutB').onclick = logout;
+$('#acDel').onclick = delAcct;
+
 /* ---------- 通知・確認 ---------- */
 let tT = 0, tU = null;
 function toast(m, u, lab) { $('#tMsg').textContent = m; tU = u || null; $('#tUndo').hidden = !u; $('#tUndo').textContent = lab || '元に戻す'; $('#toast').hidden = false; clearTimeout(tT); tT = setTimeout(() => { $('#toast').hidden = true; tU = null; }, u || m.length > 40 ? 6000 : 3800); }
@@ -996,5 +1231,6 @@ addEventListener('hashchange', route);
  await store.load(); ready = true;
  await route();
  enrich();
+ acctInit();
 })();
 })();

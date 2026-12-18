@@ -195,3 +195,5 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
  .side h2{margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+.acw{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;overflow-wrap:anywhere}
+.acw .mut{font-size:13px}

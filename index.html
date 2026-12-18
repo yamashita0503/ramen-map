@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=19" defer></script>
 </head>
 <body>
 <header class="head">
@@ -32,7 +32,7 @@
 </header>
 <main>
  <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、あなたの麺歴が始まります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
- <p id="first" class="bar" hidden>記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。<button id="firstOk" class="lk" type="button">わかった</button></p>
+ <p id="first" class="bar" hidden><span id="firstT">記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。</span><button id="firstOk" class="lk" type="button">わかった</button></p>
  <p id="bk" class="bar" hidden><span id="bkT"></span><button id="bkGo" class="lk" type="button">今すぐ書き出す</button><button id="bkX" class="lk" type="button">あとで</button></p>
  <p id="camTip" class="bar" hidden><span id="camT"></span><a class="lk" href="privacy.html#cam">くわしく</a><button id="camOk" class="lk" type="button">わかった</button></p>
  <p id="iab" class="bar warn" hidden><span id="iabT"></span><button id="iabGo" class="lk" type="button">ブラウザで開く</button><button id="iabX" class="lk" type="button">閉じる</button></p>
@@ -95,9 +95,23 @@
   <div class="row"><button id="imgMap" type="button" class="btn pri">制覇マップを画像で共有</button></div>
   <h2>行った都道府県</h2>
   <p id="prefs" class="mut"></p>
+  <div id="acct" class="share" hidden>
+   <h3>アカウント</h3>
+   <div id="acOut">
+    <p id="acLead" class="mut"></p>
+    <div class="row"><button id="acGo" type="button" class="btn pri">Googleでログイン</button></div>
+    <p class="mut">Googleから受け取るのは、メールアドレスや名前など、ログインに必要なものだけです。<a href="privacy.html#acct">くわしく</a></p>
+   </div>
+   <div id="acIn" hidden>
+    <p class="acw"><span class="mut">ログイン中</span><b id="acWho"></b></p>
+    <p id="acSt" class="mut" role="status"></p>
+    <div class="row"><button id="acSync" type="button" class="btn">今すぐ同期</button><button id="acOutB" type="button" class="btn">ログアウト</button></div>
+    <p class="mut"><button id="acDel" type="button" class="lk">アカウントを消す</button></p>
+   </div>
+  </div>
   <div class="share">
    <h3>記録のバックアップ</h3>
-   <p class="mut">記録はこの端末のブラウザの中だけにあります。機種変更やブラウザのデータ削除で消えるので、ときどき書き出して保存してください。</p>
+   <p id="bkLead" class="mut">記録はこの端末のブラウザの中だけにあります。機種変更やブラウザのデータ削除で消えるので、ときどき書き出して保存してください。</p>
    <div class="row"><button id="exp" type="button" class="btn">書き出す</button><button id="imp" type="button" class="btn">読み込む</button></div>
    <p id="bkInfo" class="mut"></p>
    <input id="impF" type="file" accept="application/json,.json" hidden>

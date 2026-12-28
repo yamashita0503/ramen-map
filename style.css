@@ -155,7 +155,7 @@ h2{font-size:15px;margin:16px 0 4px;color:var(--mut)}
 #toast button{border:0;background:none;color:var(--yel);font-weight:700;min-height:36px;flex:none}
 
 /* ダイアログ */
-dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100% - 20px));max-height:calc(100% - 20px);background:var(--card);color:var(--ink)}
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100% - 20px));top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);max-height:calc(100% - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(20,16,12,.55)}
 dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .dh{display:flex;align-items:center}.dh h3{flex:1;margin:0;font:400 22px/1.1 "Dela Gothic One",sans-serif}

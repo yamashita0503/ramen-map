@@ -357,22 +357,33 @@ $('#goF').onsubmit = async e => {
 
 /* ---------- 位置とお店さがし ---------- */
 /* お店の中はGPSが届きにくいので、正確な場所が取れなければ、Wi-Fiや電波からの場所で取り直す */
-const geo1 = o => new Promise((ok, ng) => navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), ng, o));
+/* 場所を調べる窓口。アプリの中ではiPhoneの仕組みを直接使う（画面の中の仕組みだと、「localhost」という名前で、もう一度許可を聞かれる） */
+const GEO = (() => {
+ const P = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation; if (!P) return navigator.geolocation;
+ const er = e => ({code: /000[378]$/.test(e && e.code || '') ? 1 : /0010$/.test(e && e.code || '') ? 3 : 2, message: e && e.message || ''});
+ return {
+  getCurrentPosition: (ok, ng, o) => { P.getCurrentPosition(o || {}).then(ok, e => { if (ng) ng(er(e)); }); },
+  watchPosition: (ok, ng, o) => Promise.resolve(P.watchPosition(o || {}, (p, e) => { if (e) { if (ng) ng(er(e)); } else if (p) ok(p); })),
+  clearWatch: w => { w.then(id => P.clearWatch({id})).catch(() => {}); },
+  state: () => P.checkPermissions().then(r => r.location, () => 'denied')
+ };
+})();
+const geo1 = o => new Promise((ok, ng) => GEO.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), ng, o));
 const GEO_LOW = {enableHighAccuracy: false, timeout: 12000, maximumAge: 300000};
 function here() {
- if (!navigator.geolocation) return Promise.reject({code: 9});
+ if (!GEO) return Promise.reject({code: 9});
  return geo1({enableHighAccuracy: true, timeout: 10000, maximumAge: 120000}).catch(e => e && e.code === 1 ? Promise.reject(e) : geo1(GEO_LOW));
 }
 /* 記録用：最初の場所はおおまかなことが多いので、数秒はかり続けて、いちばん誤差の小さいものを使う */
 function hereBest(prog) {
- if (!navigator.geolocation) return Promise.reject({code: 9});
- if (!navigator.geolocation.watchPosition) return here();
+ if (!GEO) return Promise.reject({code: 9});
+ if (!GEO.watchPosition) return here();
  return new Promise((ok, ng) => {
   let best = null, wid = null, end = false, tMore = 0;
-  const stop = () => { end = true; clearTimeout(tAll); clearTimeout(tMore); if (wid != null) navigator.geolocation.clearWatch(wid); };
+  const stop = () => { end = true; clearTimeout(tAll); clearTimeout(tMore); if (wid != null) GEO.clearWatch(wid); };
   const fin = () => { if (end) return; stop(); if (best) ok(best); else geo1(GEO_LOW).then(ok, ng); };
   const tAll = setTimeout(fin, 12000);
-  wid = navigator.geolocation.watchPosition(p => {
+  wid = GEO.watchPosition(p => {
    if (end) return; const c = p.coords, x = {lat: c.latitude, lng: c.longitude, acc: c.accuracy};
    if (!best || x.acc < best.acc) { best = x; if (prog) prog(x); }
    if (best.acc <= 25) fin(); else if (!tMore) tMore = setTimeout(fin, 5000);
@@ -382,12 +393,12 @@ function hereBest(prog) {
 const accTx = x => x && num(x.acc) ? `誤差 約${x.acc < 1000 ? Math.round(x.acc) + 'm' : (x.acc / 1000).toFixed(1) + 'km'}` : '';
 const locProg = tk => x => { if (rec === tk) st(`今いる場所を調べています（${accTx(x)}）`, true); };
 /* 位置情報がもう許可されていれば、カメラを開いた時点で場所を調べ始めておく（撮り終わるころには分かっている） */
-function warmLoc() { try { navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(() => {}, () => {}, {enableHighAccuracy: true, timeout: 30000, maximumAge: 0}); }, () => {}); } catch (e) {} }
+function warmLoc() { geoState().then(s => { if (s === 'granted') GEO.getCurrentPosition(() => {}, () => {}, {enableHighAccuracy: true, timeout: 30000, maximumAge: 0}); }); }
 /* 今いる場所を初めて使う前に、何のために使うかを1画面で伝える（ブラウザの「許可しますか？」は、そのあとに出る）。
    「使わずに記録する」を選んだ人には、次からたずねない。「今いる場所で探す」を押せば、いつでも使える */
-const geoState = async () => { try { return (await navigator.permissions.query({name: 'geolocation'})).state; } catch (e) { return ''; } };
+const geoState = async () => { try { return GEO && GEO.state ? await GEO.state() : (await navigator.permissions.query({name: 'geolocation'})).state; } catch (e) { return ''; } };
 async function askGeo(img) {
- if (S.meta.geoOk || !navigator.geolocation) return true;
+ if (S.meta.geoOk || !GEO) return true;
  const s = await geoState(); if (s === 'granted' || s === 'denied') return true;
  if (S.meta.geoNo) return false;
  return new Promise(ok => {
@@ -397,7 +408,7 @@ async function askGeo(img) {
  });
 }
 const geoErr = e => e && e.code === 1
- ? '位置情報が許可されていません。' + (/iPhone|iPad/.test(navigator.userAgent) ? '設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、「Safariのサイト」（Chromeなら「Chrome」）を「使用中のみ」にしてください。' : 'アドレスバーの左のマークを押して、このサイトの位置情報を「許可」にしてください。スマホの位置情報もオンにしてください。') + 'お店の名前を入れれば、このままでも保存できます。場所は「地図で選ぶ」で決められます。'
+ ? '位置情報が許可されていません。' + (/iPhone|iPad/.test(navigator.userAgent) ? '設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、' + (NATIVE ? '「麺歴」' : '「Safariのサイト」（Chromeなら「Chrome」）') + 'を「使用中のみ」にしてください。' : 'アドレスバーの左のマークを押して、このサイトの位置情報を「許可」にしてください。スマホの位置情報もオンにしてください。') + 'お店の名前を入れれば、このままでも保存できます。場所は「地図で選ぶ」で決められます。'
  : '今いる場所が分かりませんでした。もう一度「今いる場所で探す」を押すか、お店の名前を入れてください。名前だけでも保存できます。';
 /* 公開の Overpass サーバーは日によって混んだり止まったりするので、順番に試して最初に答えたものを使う */
 const OVP = ['https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
@@ -509,7 +520,7 @@ async function openNew(f, cam) {
   st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; } catch (e) { if (rec !== tk) return; tk.locErr = true; st(geoErr(e)); locUI(); return; }
  }
  /* iPhoneのSafariは、写真を選ぶと撮った場所を消して渡す（2026-12に実機で確認） */
- if (tk.here) findNear(tk); else st((isIOS() ? 'iPhoneのSafariでは、写真を選ぶと撮った場所が消されるため、この写真の場所は分かりません。' : 'この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。') + 'お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。' + (isIOS() ? '実食認証は、お店で「一杯を撮る」から撮ると付きます。' : ''));
+ if (tk.here) findNear(tk); else st((NATIVE ? 'この写真には、撮った場所が入っていません。' : isIOS() ? 'iPhoneのSafariでは、写真を選ぶと撮った場所が消されるため、この写真の場所は分かりません。' : 'この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。') + 'お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。' + (isIOS() ? '実食認証は、お店で「一杯を撮る」から撮ると付きます。' : ''));
 }
 /* 今いる場所の誤差が大きいほど広く探す。誤差の円の中のお店は、どれも「いるかもしれない店」として扱う */
 async function findNear(tk) {

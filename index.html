@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
-<script src="app.js?v=20" defer></script>
+<script src="app.js?v=21" defer></script>
 </head>
 <body>
 <header class="head">
@@ -31,7 +31,7 @@
  <nav id="nav" aria-label="画面"><button type="button" data-v="map">地図</button><button type="button" data-v="ranking">ランキング</button><button type="button" data-v="stats">制覇</button></nav>
 </header>
 <main>
- <p id="demo" class="bar" hidden>見本の記録を表示しています。最初の一杯を撮ると、あなたの麺歴が始まります。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
+ <p id="demo" class="bar" hidden>見本の記録を表示しています。ラーメンを撮るだけで記録が残り、あなたの地図が埋まっていきます。<button id="hideDemo" class="lk" type="button">見本を消す</button></p>
  <p id="first" class="bar" hidden><span id="firstT">記録はこの端末のブラウザの中だけに保存されます。iPhoneは共有ボタンから「ホーム画面に追加」すると消えにくくなります。ときどき「制覇」画面からバックアップしてください。</span><button id="firstOk" class="lk" type="button">わかった</button></p>
  <p id="bk" class="bar" hidden><span id="bkT"></span><button id="bkGo" class="lk" type="button">今すぐ書き出す</button><button id="bkX" class="lk" type="button">あとで</button></p>
  <p id="camTip" class="bar" hidden><span id="camT"></span><a class="lk" href="privacy.html#cam">くわしく</a><button id="camOk" class="lk" type="button">わかった</button></p>
@@ -70,6 +70,7 @@
   <div class="chips" id="rkBy" role="group" aria-label="並べ方"></div>
   <button type="button" id="rkCfg" class="lk rkc">採点の項目と重みを変える</button>
   <ol id="rank" class="lst rk"></ol>
+  <p id="rkV" class="mut" hidden>「実食」は、お店の近くで撮ったと確かめた一杯の印です。行かずに付けた点数と見分けられるように付けています。</p>
   <div class="share">
    <h3>共有する</h3>
    <label>タイトル<input id="rkT" maxlength="40"></label>
@@ -124,12 +125,14 @@
  <section id="v-view" hidden>
   <p class="mut">送られてきたランキング</p>
   <h2 class="big" id="vwT"></h2>
+  <p id="vwTa" class="taste"></p>
   <div class="row"><button id="vwMap" type="button" class="btn pri">地図で見る</button><button id="vwSave" type="button" class="btn">保存しておく</button></div>
   <p class="mut">★を押すと、そのお店が自分の「行きたい」リストに入ります。</p>
   <ol id="vwList" class="lst rk"></ol>
+  <p id="vwV" class="mut" hidden>「実食」は、お店の近くで撮ったと確かめた一杯の印です。</p>
   <div class="share">
    <h3>自分のランキングも作れます</h3>
-   <p class="mut">ラーメンを撮ると、近くのお店が自動で入ります。採点の項目も自分で決められます。</p>
+   <p class="mut">ラーメンを撮るだけで記録が残り、自分の地図が埋まっていきます。登録はいりません。</p>
    <button id="vwGo" type="button" class="btn pri">一杯目を記録する</button>
   </div>
  </section>
@@ -143,7 +146,7 @@
 <dialog id="dRec"><form id="fRec" novalidate>
  <div class="dh"><h3 id="rT">一杯を記録</h3><button type="button" class="x" id="rX" aria-label="閉じる">×</button></div>
  <div class="ph"><div id="rPh"></div><div class="phr"><p id="rSt" aria-live="polite"></p><button type="button" id="rLater" class="btn">先に保存して、採点はあとで</button></div></div>
- <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" aria-required="true" aria-describedby="rShopErr" placeholder="店名"><p id="rShopErr" class="ferr" hidden>お店の名前を入れるか、下の候補から選んでください</p><div id="rCand" class="chips wrap"></div></div>
+ <div class="f"><label for="rShop">お店</label><input id="rShop" list="shopDl" autocomplete="off" maxlength="60" aria-required="true" aria-describedby="rShopErr" placeholder="店名"><p id="rShopErr" class="ferr" hidden>お店の名前を入れるか、下の候補から選んでください</p><div id="rCand" class="chips wrap"></div><p id="rNm" class="hint nmh" hidden></p></div>
  <datalist id="shopDl"></datalist>
  <label class="f">品名<input id="rDish" autocomplete="off" maxlength="60" placeholder="例: 特製醤油らーめん"></label>
  <div class="f"><span>系統 <small id="rGuess" class="hint"></small></span><div class="chips wrap" id="rSty"></div></div>
@@ -156,6 +159,15 @@
  <label class="f">日付<input id="rDate" type="date"></label>
  <label class="f">メモ<textarea id="rMemo" rows="2" maxlength="200"></textarea></label>
  <div class="row"><button type="button" id="rDel" class="btn dang">消す</button><span class="sp"></span><button type="button" id="rNo" class="btn">やめる</button><button class="btn pri">保存</button></div>
+</form></dialog>
+
+<dialog id="dGeo" aria-labelledby="geoH"><form method="dialog">
+ <div class="geoT"><img id="geoPh" alt="撮った写真"><h3 id="geoH">お店の名前を自動で入れます</h3></div>
+ <p class="geoL">今いる場所を使うと、できること</p>
+ <ul class="geoU"><li><b>店名を打たなくていい</b>近くのラーメン店が候補に出ます</li><li><b>「実食」の印が付く</b>お店で撮った一杯だと分かります</li></ul>
+ <p class="mut">調べるのは、一杯を撮ったときと、場所を使うボタンを押したときだけです。近くのお店を探すため、地図のサービスに位置を送ります。<a href="privacy.html" target="_blank" rel="noopener">くわしく</a></p>
+ <p class="mut">次に「許可しますか？」と出たら、許可を押してください。使わなくても、店名を入れれば記録できます。</p>
+ <div class="row"><button value="no" class="btn">使わずに記録する</button><span class="sp"></span><button value="ok" class="btn pri" autofocus>場所を使う</button></div>
 </form></dialog>
 
 <dialog id="dConf"><form method="dialog"><p id="cfM"></p><div class="row"><span class="sp"></span><button value="no" class="btn">やめる</button><button value="ok" id="cfOk" class="btn pri">消す</button></div></form></dialog>

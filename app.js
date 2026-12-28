@@ -84,15 +84,18 @@ const partsTxt = b => { const p = okParts(b); return p ? p.map(x => `${x.n}${x.v
 /* 値段と待ち時間は、数字を打たずにボタンで選ぶ（入れなくてもよい） */
 const PRICE = ['', '〜900円', '〜1,000円', '〜1,200円', '1,200円超'], WAITL = ['', 'なし', '〜15分', '〜30分', '〜1時間', '1時間超'];
 const pwTxt = b => [b.pr ? PRICE[b.pr] : '', b.wt ? (b.wt === 1 ? '待ちなし' : '待ち' + WAITL[b.wt]) : ''].filter(Boolean).join(' · ');
+/* お店の値段と待ち時間：いちばん新しく入れたもの（記録は新しい順に並んでいる） */
+const pwOf = s => ({pr: (s.bowls.find(b => b.pr) || {}).pr || 0, wt: (s.bowls.find(b => b.wt) || {}).wt || 0});
 const scEm = b => b.pend ? '<em class="pd">未採点</em>' : `<em>${b.score | 0}<small>点</small></em>`;
 
 /* ---------- 状態 ---------- */
 const S = {shops: new Map(), bowls: new Map(), meta: {}};
 const DS = [['d1','試作家','神奈川県','横浜市',35.4652,139.6196],['d2','中華そば ためし','東京都','杉並区',35.7046,139.6208],['d3','豚山盛','東京都','港区',35.6489,139.7458],['d4','味噌処 みほん','北海道','札幌市',43.0566,141.3527],['d5','煮干し 見習い','東京都','新宿区',35.6934,139.7019],['d6','塩らぁ麺 仮名','東京都','渋谷区',35.6603,139.6992],['d7','とんこつ 例示','福岡県','福岡市',33.5902,130.4207],['d8','つけ麺 下書き','東京都','豊島区',35.7293,139.7109]];
 const DBW = [['d1','ラーメン並 海苔増し','家系',[5,5,4,5],'2026-12-06',1],['d1','チャーシューメン','家系',[4,5,5,4],'2026-11-15',1],['d2','特製中華そば','醤油',[5,4,4,5],'2026-12-01',1],['d3','小ラーメン ニンニク少し','二郎系',[4,5,5,3],'2026-11-28',0],['d4','札幌味噌ラーメン','味噌',[5,4,5,4],'2026-10-12',1],['d5','濃厚煮干しそば','煮干し',[4,4,3,4],'2026-11-20',0],['d6','塩らぁ麺','塩',[5,4,3,4],'2026-12-10',1],['d7','ラーメン バリカタ','豚骨',[5,5,3,4],'2026-09-30',0],['d8','濃厚つけ麺 大盛り','つけ麺',[4,5,4,3],'2026-11-05',1]];
+const DPW = [[2, 3], [3, 2], [3, 2], [2, 4], [3, 3], [3, 1], [3, 2], [1, 1], [4, 3]];
 const DEMO = {
  shops: new Map(DS.map(([id, name, pref, area, lat, lng]) => [id, {id, name, pref, area, lat, lng, muni: ''}])),
- bowls: new Map(DBW.map(([sid, dish, style, pv, date, v], i) => { const parts = pv.map((x, j) => ({k: DEF_SC.items[j].k, n: DEF_SC.items[j].n, w: 1, v: x})); return ['e' + i, {id: 'e' + i, sid, dish, style, score: calc(parts), parts, memo: '', date, img: '', ts: i, v}]; }))
+ bowls: new Map(DBW.map(([sid, dish, style, pv, date, v], i) => { const parts = pv.map((x, j) => ({k: DEF_SC.items[j].k, n: DEF_SC.items[j].n, w: 1, v: x})); return ['e' + i, {id: 'e' + i, sid, dish, style, score: calc(parts), parts, memo: '', date, img: '', ts: i, v, pr: DPW[i][0], wt: DPW[i][1]}]; }))
 };
 let ready = false, demo = false, A = [], RK = [], sel = null, fq = '', rkS = '', rkK = '', ov = null, rec = null, pickCb = null, rkEdited = false, view = null, curSec = 'map', smZ = 'me';
 let selW = null, near = null, sideL = 'ate', PB = [];
@@ -378,9 +381,22 @@ const accTx = x => x && num(x.acc) ? `誤差 約${x.acc < 1000 ? Math.round(x.ac
 const locProg = tk => x => { if (rec === tk) st(`今いる場所を調べています（${accTx(x)}）`, true); };
 /* 位置情報がもう許可されていれば、カメラを開いた時点で場所を調べ始めておく（撮り終わるころには分かっている） */
 function warmLoc() { try { navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(() => {}, () => {}, {enableHighAccuracy: true, timeout: 30000, maximumAge: 0}); }, () => {}); } catch (e) {} }
+/* 今いる場所を初めて使う前に、何のために使うかを1画面で伝える（ブラウザの「許可しますか？」は、そのあとに出る）。
+   「使わずに記録する」を選んだ人には、次からたずねない。「今いる場所で探す」を押せば、いつでも使える */
+const geoState = async () => { try { return (await navigator.permissions.query({name: 'geolocation'})).state; } catch (e) { return ''; } };
+async function askGeo(img) {
+ if (S.meta.geoOk || !navigator.geolocation) return true;
+ const s = await geoState(); if (s === 'granted' || s === 'denied') return true;
+ if (S.meta.geoNo) return false;
+ return new Promise(ok => {
+  const d = $('#dGeo'); d.returnValue = ''; $('#geoPh').src = img;
+  d.addEventListener('close', async () => { const v = d.returnValue; if (v === 'ok') await saveMeta({geoOk: true}); else if (v === 'no') await saveMeta({geoNo: true}); ok(v === 'ok'); }, {once: true});
+  d.showModal();
+ });
+}
 const geoErr = e => e && e.code === 1
- ? '位置情報が許可されていません。' + (/iPhone|iPad/.test(navigator.userAgent) ? '設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、「Safariのサイト」（Chromeなら「Chrome」）を「使用中のみ」にしてください。' : 'アドレスバーの左のマークを押して、このサイトの位置情報を「許可」にしてください。スマホの位置情報もオンにしてください。') + 'それまでは「地図で選ぶ」で場所を決められます。'
- : '今いる場所が分かりませんでした。もう一度「今いる場所で探す」を押すか、「地図で選ぶ」で場所を決めてください。';
+ ? '位置情報が許可されていません。' + (/iPhone|iPad/.test(navigator.userAgent) ? '設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、「Safariのサイト」（Chromeなら「Chrome」）を「使用中のみ」にしてください。' : 'アドレスバーの左のマークを押して、このサイトの位置情報を「許可」にしてください。スマホの位置情報もオンにしてください。') + 'お店の名前を入れれば、このままでも保存できます。場所は「地図で選ぶ」で決められます。'
+ : '今いる場所が分かりませんでした。もう一度「今いる場所で探す」を押すか、お店の名前を入れてください。名前だけでも保存できます。';
 /* 公開の Overpass サーバーは日によって混んだり止まったりするので、順番に試して最初に答えたものを使う */
 const OVP = ['https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 function firstOk(fns, gap) {
@@ -481,10 +497,15 @@ async function openNew(f, cam) {
  /* rec.ev：実食認証の証拠になる「撮った場所」。写真の位置情報か、その場で撮ったときの今いる場所。あとから直せない */
  if (num(ex.lat)) { rec.here = {lat: ex.lat, lng: ex.lng, acc: 30, src: 'photo'}; rec.ev = {lat: ex.lat, lng: ex.lng, acc: 30}; }
  rec.d0 = ex.date || today(); fillRec({title: '一杯を記録', date: ex.date});
- dRec.showModal();
  const tk = rec;
+ /* 説明は記録画面の前に出す。重ねて出すと、「戻る」やEscで両方が一度に閉じて、撮った写真が消えてしまう */
+ const use = !fresh || !!rec.here || await askGeo(rec.img); if (rec !== tk) return;
+ dRec.showModal();
  Promise.allSettled([loadAtlas(), loadNames()]).then(() => { if (rec === tk) locUI(); });
- if (fresh && !rec.here) { st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; } catch (e) { if (rec !== tk) return; tk.locErr = true; st(geoErr(e)); locUI(); return; } }
+ if (fresh && !rec.here) {
+  if (!use) { tk.noGeo = true; st('お店の名前を入れるだけで保存できます。「今いる場所で探す」を押すと、近くのお店が出て、実食認証も付けられます。'); candUI(); locUI(); return; }
+  st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; } catch (e) { if (rec !== tk) return; tk.locErr = true; st(geoErr(e)); locUI(); return; }
+ }
  /* iPhoneのSafariは、写真を選ぶと撮った場所を消して渡す（2026-12に実機で確認） */
  if (tk.here) findNear(tk); else st((isIOS() ? 'iPhoneのSafariでは、写真を選ぶと撮った場所が消されるため、この写真の場所は分かりません。' : 'この写真には位置情報が入っていません（スマホのブラウザで選んだ写真は、位置情報が消されることが多いです）。') + 'お店にいるなら「今いる場所で探す」、別の日の写真なら「地図で選ぶ」を使ってください。' + (isIOS() ? '実食認証は、お店で「一杯を撮る」から撮ると付きます。' : ''));
 }
@@ -505,7 +526,7 @@ async function findNear(tk) {
  const R = Math.max(0.05, Math.min(0.8, acc / 1000 + 0.03)), tier = x => x.d <= R ? (x.want ? 0 : x.mine ? 1 : 2) : 3;
  pool.sort((a, b) => tier(a) - tier(b) || a.d - b.d);
  tk.pool = pool; tk.cands = pool.slice(0, 8);
- if (!pool.length) { st(failed ? 'お店の検索が混み合っています。店名を入れるか、少し待って「今いる場所で探す」をもう一度押してください。' : '近くにラーメン店が見つかりませんでした。店名を入れてください。'); candUI(); locUI(); return; }
+ if (!pool.length) { st(failed ? 'お店の検索が混み合っています。店名を入れれば、このまま保存できます。少し待って「今いる場所で探す」をもう一度押すこともできます。' : '近くにラーメン店が見つかりませんでした。店名を入れれば、このまま保存できます。'); candUI(); locUI(); return; }
  /* 自動で選ぶのは、まちがえにくいときだけ */
  const byD = [...pool].sort((a, b) => a.d - b.d), wIn = pool.filter(x => x.want && x.d <= R);
  let auto = -1;
@@ -536,6 +557,9 @@ function candUI() {
  rec.shown = list;
  const fb = (core(raw) || q).length >= 2 && !(F && F.q === q) && !(lk && nm(lk.name) === q) ?`<button type="button" class="lk fnd" data-find>「${esc(raw)}」を店名で探す（まわり5km）</button>` : '';
  el.innerHTML = (list.length ? `<span class="cl">${lab}</span>` + list.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${x === lk || q === nm(x.name)}">${esc(x.name)}<small>${x.want ? '行きたい · ' : x.mine ? '記録済み · ' : ''}${x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km'}</small></button>`).join('') : '') + fb;
+ /* 候補に出ないお店で手が止まらないように、店名だけで保存できることを伝える */
+ const nt = $('#rNm'), show = !rec.id && !lk; nt.hidden = !show;
+ if (show) nt.textContent = raw ? `候補になくても、「${raw}」のまま保存できます。${shopLoc() ? '' : '場所はあとから地図で決められます。'}` : '候補にないお店も、店名を入れるだけで保存できます。';
 }
 /* 店名で探す：探す中心は、撮った場所 → 今いる場所 → お店のピン → 地図の真ん中 */
 async function findByName() {
@@ -610,7 +634,7 @@ function locUI() {
 /* 実食認証が付かない理由を、そのつど具体的に出す */
 function noVer(L0) {
  const e = rec.ev;
- if (!e) return rec.id ? '' : rec.locErr ? '今いる場所が分からなかったため' : rec.fresh ? '' : rec.here ? '前に撮った写真のため（お店で「一杯を撮る」で撮ると付きます）' : '写真に撮った場所が入っていないため（その場で「一杯を撮る」で撮ると付きます）';
+ if (!e) return rec.id ? '' : rec.locErr ? '今いる場所が分からなかったため' : rec.noGeo ? '今いる場所を使っていないため（お店にいるなら「今いる場所で探す」で付けられます）' : rec.fresh ? '' : rec.here ? '前に撮った写真のため（お店で「一杯を撮る」で撮ると付きます）' : '写真に撮った場所が入っていないため（その場で「一杯を撮る」で撮ると付きます）';
  if (!dateOk()) return '日付を撮った日から変えています';
  if (!L0 || !$('#rShop').value.trim()) return '';
  const A = anchor(L0, target());
@@ -619,7 +643,7 @@ function noVer(L0) {
  if ((e.acc || 0) > 100) return `撮ったときの位置の誤差が大きいため（${accTx(e)}）${hint}`;
  return `撮った場所と、お店の場所（地図のピン）が約${Math.round(km(e, L0) * 1000)}m離れています${hint}`;
 }
-$('#rHere').onclick = async () => { const tk = rec; if (!tk) return; st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; if (!tk.id && tk.fresh && !tk.ev) tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; tk.locErr = false; tk.map = null; findNear(tk); } catch (e) { if (rec === tk) st(geoErr(e)); } };
+$('#rHere').onclick = async () => { const tk = rec; if (!tk) return; st('今いる場所を調べています', true); try { const h = await hereBest(locProg(tk)); if (rec !== tk) return; tk.here = {...h, src: 'live'}; if (!tk.id && tk.fresh && !tk.ev) tk.ev = {lat: h.lat, lng: h.lng, acc: h.acc}; tk.locErr = tk.noGeo = false; tk.map = null; if (!S.meta.geoOk) saveMeta({geoOk: true, geoNo: false}); findNear(tk); } catch (e) { if (rec === tk) st(geoErr(e)); } };
 const curParts = () => cfg().items.filter(i => rec.parts[i.k]).map(i => ({k: i.k, n: i.n, w: i.w, v: rec.parts[i.k]}));
 function scUI() {
  if (!rec) return; const c = cfg(), it = rec.mode === 'items';
@@ -721,6 +745,7 @@ $('#fSc').onsubmit = async e => {
 /* ---------- ランキング ---------- */
 const rkItem = () => rkK ? cfg().items.find(i => i.k === rkK) || null : null;
 function rkVal(b) { if (b.pend) return -1; if (!rkK) return b.score; const p = okParts(b), x = p && p.find(q => q.k === rkK); return x ? +x.v : -1; }
+const pwLine = x => { const t = pwTxt(x); return t ? `<small class="pw">${t}</small>` : ''; };
 function renderRank() {
  const s0 = rkS, c = cfg(); if (rkK && !rkItem()) rkK = ''; const ki = rkItem();
  RK = A.filter(s => !s0 || s.styles.has(s0)).map(s => { const bs = (s0 ? s.bowls.filter(b => b.style === s0) : s.bowls).filter(b => rkVal(b) >= 0); if (!bs.length) return null; const b = bs.reduce((a, b) => rkVal(b) > rkVal(a) || rkVal(b) === rkVal(a) && b.score > a.score ? b : a); return {s, b, v: rkVal(b), n: bs.length}; }).filter(Boolean).sort((a, b) => b.v - a.v || b.b.score - a.b.score || b.n - a.n);
@@ -728,7 +753,8 @@ function renderRank() {
  $('#rkBy').innerHTML = `<span class="cl">並べ方</span><button class="chip" type="button" data-k="" aria-pressed="${!rkK}">総合点</button>` + c.items.map(i => `<button class="chip" type="button" data-k="${esc(i.k)}" aria-pressed="${rkK === i.k}">${esc(i.n)}</button>`).join('');
  $('#rchips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!s0}">すべて</button>` + STY.filter(([n]) => A.some(s => s.styles.has(n))).map(([n, cc]) => `<button class="chip" type="button" data-s="${n}" aria-pressed="${s0 === n}" style="--c:${cc}"><i></i>${n}</button>`).join('');
  const t = `わたしの${s0 || 'ラーメン'}ランキング${ki ? `（${ki.n}部門）` : ''}`; $('#rkH').textContent = t; if (!rkEdited) $('#rkT').value = t;
- $('#rank').innerHTML = RK.map((r, i) => `<li><button type="button" data-sid="${esc(r.s.id)}"><span class="no">${i + 1}</span>${th(r.b, 60)}<span class="tx"><b>${esc(r.s.name)}${vb(r.b)}</b><small>${esc(r.b.dish)}</small><small>${esc(where(r.s))}${r.n > 1 ? ' · ' + r.n + '杯' : ''}${ki ? ' · 総合' + (r.b.score | 0) + '点' : ''}</small></span><em>${ki ? `${r.v}<small>/5</small>` : `${r.b.score | 0}<small>点</small>`}</em></button></li>`).join('') || `<li class="empty">${ki ? `「${esc(ki.n)}」に★をつけた記録はまだありません。` : s0 ? s0 + 'の記録はまだありません。' : 'まだ記録がありません。'}</li>`;
+ $('#rank').innerHTML = RK.map((r, i) => `<li><button type="button" data-sid="${esc(r.s.id)}"><span class="no">${i + 1}</span>${th(r.b, 60)}<span class="tx"><b>${esc(r.s.name)}${vb(r.b)}</b><small>${esc(r.b.dish)}</small><small>${esc(where(r.s))}${r.n > 1 ? ' · ' + r.n + '杯' : ''}${ki ? ' · 総合' + (r.b.score | 0) + '点' : ''}</small>${pwLine(pwOf(r.s))}</span><em>${ki ? `${r.v}<small>/5</small>` : `${r.b.score | 0}<small>点</small>`}</em></button></li>`).join('') || `<li class="empty">${ki ? `「${esc(ki.n)}」に★をつけた記録はまだありません。` : s0 ? s0 + 'の記録はまだありません。' : 'まだ記録がありません。'}</li>`;
+ $('#rkV').hidden = !RK.some(r => r.b.v);
 }
 $('#rchips').onclick = e => { const b = e.target.closest('.chip'); if (b) { rkS = b.dataset.s; render(); } };
 $('#rkBy').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { rkK = b.dataset.k; render(); } };
@@ -748,21 +774,32 @@ async function pack(o) { const u = new TextEncoder().encode(JSON.stringify(o)); 
 async function unpack(t) { if (t.length > 30000) throw 0; const u = unb64u(t.slice(1)); const raw0 = t[0] === 'z' ? await zz(u, false) : t[0] === 'j' ? u : null; if (!raw0) throw 0; return JSON.parse(new TextDecoder().decode(raw0)); }
 function cleanView(o) {
  if (!o || typeof o !== 'object' || !Array.isArray(o.i)) throw 0;
- const i = o.i.slice(0, 30).filter(Array.isArray).map((x, k) => { const lat = +x[5], lng = +x[6], okl = inJp(lat, lng); return {r: k + 1, n: str(x[0], 60), d: str(x[1], 60), s: SC[x[2]] ? x[2] : 'その他', sc: Math.max(0, Math.min(100, +x[3] || 0)) | 0, ar: str(x[4], 40), lat: okl ? lat : null, lng: okl ? lng : null, v: x[7] ? 1 : 0}; }).filter(x => x.n);
+ const i = o.i.slice(0, 30).filter(Array.isArray).map((x, k) => { const lat = +x[5], lng = +x[6], okl = inJp(lat, lng); return {r: k + 1, n: str(x[0], 60), d: str(x[1], 60), s: SC[x[2]] ? x[2] : 'その他', sc: Math.max(0, Math.min(100, +x[3] || 0)) | 0, ar: str(x[4], 40), lat: okl ? lat : null, lng: okl ? lng : null, v: x[7] ? 1 : 0, ...(PRICE[x[8]] ? {pr: +x[8]} : {}), ...(WAITL[x[9]] ? {wt: +x[9]} : {})}; }).filter(x => x.n);
  if (!i.length) throw 0; return {t: str(o.t || 'ラーメンランキング', 40), i};
 }
 $('#linkRk').onclick = async () => {
  if (!RK.length) { toast('まだランキングがありません'); return; }
- const t = rkTitle(), code = await pack({t, i: RK.slice(0, 20).map(r => [r.s.name, r.b.dish, r.b.style, r.b.score, where(r.s), num(r.s.lat) ? +r.s.lat.toFixed(5) : null, num(r.s.lng) ? +r.s.lng.toFixed(5) : null, r.b.v ? 1 : 0])});
+ const t = rkTitle(), code = await pack({t, i: RK.slice(0, 20).map(r => [r.s.name, r.b.dish, r.b.style, r.b.score, where(r.s), num(r.s.lat) ? +r.s.lat.toFixed(5) : null, num(r.s.lng) ? +r.s.lng.toFixed(5) : null, r.b.v ? 1 : 0, pwOf(r.s).pr, pwOf(r.s).wt])});
  const url = SHARE_URL + '#r=' + code;
  if (navigator.share) { try { await navigator.share({title: t, text: `【${t}】`, url}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
  copy(url, 'リンクをコピーしました。LINEやSNSに貼り付けられます。');
 };
 
+/* 好みの近さ：同じお店を2軒ずつくらべて、「どちらが上か」が自分と同じだった割合。
+   点数の甘い辛いは人によって違うので、点数そのものではなく順番をくらべる */
+function taste(v) {
+ const mine = agg(S).filter(s => !s.best.pend), used = new Set(), P = [];
+ const same = (i, s) => { const a = nm(i.n), b = nm(s.name), d = num(i.lat) && num(s.lat) ? km(i, s) : null; return !!a && !!b && (a === b ? d == null || d < .5 : d != null && d < .06 && (a.includes(b) || b.includes(a))); };
+ for (const i of v.i) { const s = mine.find(s => !used.has(s.id) && same(i, s)); if (s) { used.add(s.id); P.push([i.sc, s.best.score]); } }
+ let ok = 0, all = 0;
+ for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = Math.sign(P[i][0] - P[j][0]), b = Math.sign(P[i][1] - P[j][1]); all++; ok += a === b ? 1 : a && b ? 0 : .5; }
+ return {n: P.length, r: all ? ok / all : 0};
+}
+const tasteTx = t => t.n >= 3 ? `好みの近さ：${t.r >= .85 ? 'とても近い' : t.r >= .65 ? '近い' : t.r >= .4 ? 'ふつう' : '違うタイプ'}（同じお店${t.n}軒の順番をくらべました）` : S.bowls.size ? `あなたも記録した同じお店が3軒になると、好みの近さが出ます（いま${t.n}軒）。` : '自分も記録をつけると、この人と好みが近いか分かります。';
 /* 送られてきたランキング */
 function renderView() {
- if (!view) return; $('#vwT').textContent = view.t;
- $('#vwList').innerHTML = view.i.map((i, k) => { const on = !!isWant({name: i.n, lat: i.lat, lng: i.lng}); return `<li><div class="rr"><span class="no">${i.r}</span>${bowl(i.s, 52)}<span class="tx"><b>${esc(i.n)}${i.v ? '<i class="vb">実食</i>' : ''}</b><small>${esc(i.d)}</small><small>${esc(i.s)}${i.ar ? ' · ' + esc(i.ar) : ''}</small></span><em>${i.sc}<small>点</small></em><button type="button" class="wb" data-vk="${k}" aria-pressed="${on}" aria-label="${esc(i.n)}を行きたいリストに入れる">★</button></div></li>`; }).join('');
+ if (!view) return; $('#vwT').textContent = view.t; const ts = taste(view); $('#vwTa').textContent = tasteTx(ts); $('#vwTa').classList.toggle('on', ts.n >= 3); $('#vwV').hidden = !view.i.some(i => i.v);
+ $('#vwList').innerHTML = view.i.map((i, k) => { const on = !!isWant({name: i.n, lat: i.lat, lng: i.lng}); return `<li><div class="rr"><span class="no">${i.r}</span>${bowl(i.s, 52)}<span class="tx"><b>${esc(i.n)}${i.v ? '<i class="vb">実食</i>' : ''}</b><small>${esc(i.d)}</small><small>${esc(i.s)}${i.ar ? ' · ' + esc(i.ar) : ''}</small>${pwLine(i)}</span><em>${i.sc}<small>点</small></em><button type="button" class="wb" data-vk="${k}" aria-pressed="${on}" aria-label="${esc(i.n)}を行きたいリストに入れる">★</button></div></li>`; }).join('');
  const saved = (S.meta.got || []).some(g => g.t === view.t && JSON.stringify(g.i) === JSON.stringify(view.i)); $('#vwSave').disabled = saved; $('#vwSave').textContent = saved ? '保存ずみ' : '保存しておく';
 }
 $('#vwMap').onclick = () => { if (!view) return; ov = view; toMap(() => { const P = view.i.filter(i => num(i.lat)).map(i => [i.lat, i.lng]); if (P.length) fitPts(P); else toast('このランキングには場所の入ったお店がありません'); }); };
@@ -770,7 +807,7 @@ $('#vwSave').onclick = async () => { if (!view) return; await saveMeta({got: [{i
 $('#vwGo').onclick = () => { go('map'); $('#shoot').click(); };
 $('#vwList').onclick = e => { const b = e.target.closest('[data-vk]'), i = b && view && view.i[+b.dataset.vk]; if (!i) return; const x = {name: i.n, lat: i.lat, lng: i.lng}, w = isWant(x); if (w) rmWant(w.id); else addWant(x); };
 function renderGot() { const g = Array.isArray(S.meta.got) ? S.meta.got : []; $('#gotBox').hidden = !g.length; $('#got').innerHTML = g.map(x => `<li><button type="button" data-g="${esc(x.id)}"><span class="tx"><b>${esc(x.t)}</b><small>${x.i.length}軒 · ${esc(x.i.slice(0, 3).map(i => i.n).join('、'))}</small></span></button></li>`).join(''); }
-$('#got').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = (S.meta.got || []).find(x => x.id === b.dataset.g); if (g) { try { view = cleanView({t: g.t, i: g.i.map(i => [i.n, i.d, i.s, i.sc, i.ar, i.lat, i.lng, i.v])}); go('view'); } catch (e) {} } };
+$('#got').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = (S.meta.got || []).find(x => x.id === b.dataset.g); if (g) { try { view = cleanView({t: g.t, i: g.i.map(i => [i.n, i.d, i.s, i.sc, i.ar, i.lat, i.lng, i.v, i.pr, i.wt])}); go('view'); } catch (e) {} } };
 
 /* ---------- 画像づくり ---------- */
 async function fontsReady(txt) { try { await Promise.all([document.fonts.load('400 60px "Dela Gothic One"', txt), document.fonts.load('700 40px "Zen Kaku Gothic New"', txt), document.fonts.load('400 28px "Zen Kaku Gothic New"', txt)]); } catch (e) {} }

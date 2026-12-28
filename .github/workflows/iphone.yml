@@ -19,7 +19,7 @@ defaults:
 jobs:
   build:
     name: 組み立て
-    runs-on: macos-26
+    runs-on: macos-26-intel   # Apple製チップの macos-26 は混んで割り当てられないことがある（2026-12-29）
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -44,7 +44,7 @@ jobs:
             app/ios/App/CapApp-SPM/Package.swift
   run:
     name: 仮のiPhoneで動かす
-    runs-on: macos-26
+    runs-on: macos-26-intel   # Apple製チップの macos-26 は混んで割り当てられないことがある（2026-12-29）
     timeout-minutes: 40
     env:
       CHECK: '1'

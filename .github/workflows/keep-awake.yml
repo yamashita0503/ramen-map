@@ -1,0 +1,28 @@
+# 麺歴のサーバー（Supabaseの無料プラン）は、1週間ほどあまり使われないと自動で止まる。
+# 毎日1回、「動いている？」とだけ聞いて、止まりにくくする。記録には触らない。
+# 返事がないときは失敗になり、GitHubから知らせが届く。
+name: サーバーを起こしておく
+on:
+  schedule:
+    - cron: '23 21 * * *'   # 日本時間の毎朝6時23分ごろ
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 動いているか聞く
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 接続先と公開用のキーは、公開中の app.js から読む（どちらも公開してよい値）
+          js=$(curl -fsS --retry 3 --max-time 30 https://yamashita0503.github.io/ramen-map/app.js)
+          url=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' <<<"$js" | sort -u | head -n 1)
+          key=$(grep -oE 'sb_publishable_[A-Za-z0-9_-]+' <<<"$js" | sort -u | head -n 1)
+          for i in 1 2 3 4 5; do
+            r=$(curl -fsS --retry 3 --retry-all-errors --max-time 30 -X POST -H "apikey: $key" -H 'Content-Type: application/json' -d '{}' "$url/rest/v1/rpc/ping")
+            echo "$i回目: $r"
+            [ "$r" = '"ok"' ]
+            sleep 2
+          done

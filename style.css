@@ -145,7 +145,7 @@ h2{font-size:15px;margin:16px 0 4px;color:var(--mut)}
 .soon .sn span{color:var(--red);font-size:14px;font-weight:700;flex:none}
 .soon small{font-size:13px}
 .soon .lk{font-size:13px;min-height:0;padding:0}
-.foot{margin-top:20px}
+.foot{margin-top:20px;display:flex;flex-wrap:wrap;gap:0 20px}.foot a{padding:8px 0}
 
 /* 撮影ボタン・通知 */
 #dock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:8px}

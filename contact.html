@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お問い合わせ｜麺歴</title>
+<meta name="description" content="麺歴（めんれき）のお問い合わせ先と、よくある困りごとの直し方です。">
+<meta name="theme-color" content="#c8161d">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#161412,#f3efe9);--mut:light-dark(#6b645c,#a59d93);--line:light-dark(#e6e1d9,#2e2a26);--sf:light-dark(#faf7f2,#1c1916);--lk:light-dark(#a81218,#ff8a80)}
+body{margin:0;font:16px/1.8 "Zen Kaku Gothic New",system-ui,sans-serif;color:var(--ink);background:light-dark(#fff,#13110f)}
+header{background:#c8161d;color:#fff;padding:20px 16px}
+header a{color:#fff;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
+main a{color:var(--lk)}
+h1{font-size:24px;margin:8px 0 0}
+h2{font-size:18px;margin:28px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
+.mut{color:var(--mut)}
+.box{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.box p{margin:0 0 12px}
+.box p:last-child{margin:0}
+.ad{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.btn{box-sizing:border-box;min-height:44px;padding:9px 18px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-weight:700;line-height:24px;text-decoration:none;cursor:pointer}
+main a.pri{background:#c8161d;border-color:#c8161d;color:#fff}
+.btn:focus-visible,summary:focus-visible{outline:3px solid var(--lk);outline-offset:2px}
+details{border-bottom:1px solid var(--line)}
+summary{padding:12px 0;font-weight:700;cursor:pointer}
+details p,details ul{margin:0 0 12px}
+details ul{padding-left:1.4em}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><a href="./">← 麺歴にもどる</a><h1>お問い合わせ</h1></header>
+<main>
+<p>困ったこと、まちがい、こうしてほしいという声を、メールで受け付けています。</p>
+
+<div class="box">
+ <p id="soon">お問い合わせ先は、いま準備しています。</p>
+ <div id="on" hidden>
+  <p>メールアドレス<br><span id="ad" class="ad"></span></p>
+  <div class="row"><a id="go" class="btn pri" href="#">メールを書く</a><button id="cp" class="btn" type="button">アドレスをコピー</button></div>
+  <p id="cpS" class="mut" role="status">「メールを書く」で何も開かないときは、アドレスをコピーして、いつものメールから送ってください。</p>
+ </div>
+ <noscript><p>アドレスを出すには、ブラウザの設定でJavaScriptをオンにしてください。</p></noscript>
+</div>
+<p>次のことを書いてもらえると、早く直せます。</p>
+<ul>
+<li>何をしたら、どうなったか（画面の写真があると助かります）</li>
+<li>使っているスマホやパソコンの種類</li>
+<li>SafariやChromeなど、開いているブラウザの名前</li>
+</ul>
+<p class="mut">個人で運営しているため、返事に数日かかることがあります。パスワードは書かないでください。こちらからたずねることもありません。</p>
+
+<h2>よくある困りごと</h2>
+<details id="ver">
+<summary>「実食」の印が付かない</summary>
+<p>記録の画面の「場所」の下に、付かなかった理由が出ます。多いのは次の4つです。</p>
+<ul>
+<li>今いる場所を使わずに記録した</li>
+<li>お店から離れた場所で撮った</li>
+<li>「写真から」選んだ写真に、撮った場所が入っていない（iPhoneのSafariでは、選ぶときに消されます）</li>
+<li>日付を、撮った日から変えた</li>
+</ul>
+<p>お店の中で「一杯を撮る」から撮り、場所を使うと付きやすくなります。</p>
+</details>
+<details id="geo">
+<summary>「位置情報が許可されていません」と出る</summary>
+<ul>
+<li>iPhone：設定アプリの「プライバシーとセキュリティ」→「位置情報サービス」で、「Safariのサイト」（Chromeなら「Chrome」）を「使用中のみ」にします。</li>
+<li>Androidやパソコン：アドレスバーの左のマークを押して、位置情報を「許可」にします。スマホの位置情報もオンにしてください。</li>
+</ul>
+<p>許可しなくても、お店の名前を入れれば記録できます。</p>
+</details>
+<details id="shop">
+<summary>食べたお店が候補に出ない・場所がずれている</summary>
+<p>お店の名前を入れれば、候補になくても記録できます。場所は、記録の画面の「地図で選ぶ」で決められます。</p>
+<p>あとから直すときは、地図でお店を押して「場所を直す」を押してください。</p>
+</details>
+<details id="edit">
+<summary>記録を直したい・消したい</summary>
+<p>地図でお店を押し、出てきた一杯を押すと、直す画面が開きます。消すときは、その画面の「消す」を押してください。</p>
+</details>
+<details id="lost">
+<summary>記録が消えた・機種を変えた</summary>
+<ul>
+<li>ログインしていたとき：「制覇」画面で、前と同じGoogleアカウントでログインすると戻ります。別のアカウントでは出てきません。</li>
+<li>「書き出す」でファイルを保存していたとき：「制覇」画面の「読み込む」で戻せます。</li>
+<li>どちらもしていなかったとき：記録はその端末の中にしかなかったため、こちらでも戻せません。</li>
+</ul>
+</details>
+<details id="login">
+<summary>Googleでログインできない</summary>
+<p>LINEやInstagramなどのアプリの中で開いていると、ログインできません。SafariやChromeで開き直してください。</p>
+</details>
+<details id="delete">
+<summary>アカウントとサーバーの記録を消したい</summary>
+<p>「制覇」画面の下のほうにある「アカウントを消す」を押すと、サーバーの記録・写真・プロフィール・アカウントがすべて消えます。元には戻せません。その端末の中の記録は残ります。</p>
+<p>アプリを開けないときは、ログインに使っているメールアドレスから、「アカウントを消したい」と送ってください。本人かどうかを確かめてから消します。</p>
+</details>
+
+<h2>いただいたメールの扱い</h2>
+<p>メールアドレスと書かれた内容は、返事と、アプリを直すためだけに使います。ほかの人には渡しません。くわしくは<a href="privacy.html">データと位置情報の扱い</a>をご覧ください。</p>
+</main>
+<script>
+/* お問い合わせのアドレス。迷惑メールを集める機械に拾われにくいよう、@の前と後ろを分けて書く。空なら「準備しています」と出る */
+const AD = ['menreki', 'outlook.jp'];
+if (AD[0] && AD[1]) {
+ const $ = i => document.getElementById(i), a = AD.join('@');
+ const body = '【困っていること・伝えたいこと】\n\n\n【使っているスマホやパソコンの種類】\n\n【ブラウザの名前（Safari、Chromeなど）】\n\n';
+ $('soon').hidden = true; $('on').hidden = false; $('ad').textContent = a;
+ $('go').href = `mailto:${a}?subject=${encodeURIComponent('麺歴のお問い合わせ')}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
+ $('cp').onclick = async () => {
+  try { await navigator.clipboard.writeText(a); $('cpS').textContent = 'アドレスをコピーしました。いつものメールの宛先に貼り付けてください。'; }
+  catch (e) { getSelection().selectAllChildren($('ad')); $('cpS').textContent = 'コピーできませんでした。アドレスを選んだので、長押しか右クリックでコピーしてください。'; }
+ };
+}
+/* 「contact.html#delete」のように開いたら、その答えを開いておく */
+const openH = () => { const d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView(); } };
+addEventListener('hashchange', openH); openH();
+</script>
+</body>
+</html>

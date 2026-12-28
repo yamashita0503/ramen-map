@@ -22,15 +22,20 @@ BASE = dict(
     aff_rate=0.003, aff_order=3000, aff_take=0.08,  # 紹介：MAU比の購入率、注文額、料率
     sponsor={2029: 500000, 2030: 2000000, 2031: 5000000},  # 麺歴アワード協賛（1月計上）
     sponsor_mult=1.0,
+    ad_yen=60,                        # アプリ内広告：1,000回表示あたりの受取額（円）
 )
 CONS = dict(BASE, name='保守', mkt_mult=0.4, ppl_mult=0.3, user_mult=0.5, ret_floor=0.14, ret_top=0.33, t_first=0.04, p_rate=0.0014,
-            s_k=0.07, sponsor_mult=0.3)
+            s_k=0.07, sponsor_mult=0.3, ad_yen=30)
 OPT = dict(BASE, name='強気', mkt_mult=1.5, ppl_mult=1.3, user_mult=1.8, ret_floor=0.24, ret_top=0.36, t_first=0.075, p_rate=0.0025,
-           s_k=0.16, sponsor_mult=1.5)
+           s_k=0.16, sponsor_mult=1.5, ad_yen=90)
 
 FEE_IAP = 0.15   # App Store / Google Play（スマホ新法後の手数料10%＋決済5%、Google Playは15%）
 FEE_CARD = 0.036 # 店舗向けのカード決済
 PARTNER = 0.10   # 発信パートナーへのレベニューシェア（仮置き）
+
+AD_OPEN, AD_SHOW = 4, 4   # アプリ内広告：1人が月に開く回数、1回あたりの表示回数（小さな枠だけ。仮置き）
+AD_START = (2028, 7)      # 4〜6月に半分の人で試し、7月から本開始
+AD_FULL_YEN = 1500        # 参考：全画面広告の1,000回表示あたり（円）。この計画では使わない
 
 def ret(p, k):
     if k <= 0:
@@ -126,7 +131,9 @@ def run(p):
         a_rev = mau * p['aff_rate'] * p['aff_order'] * p['aff_take'] if (y, mo) >= (2028, 7) else 0
         if mo == 1:
             a_rev += p['sponsor'].get(y, 0) * p['sponsor_mult']
-        rev = t_rev + p_rev + s_rev + a_rev
+        # アプリ内広告（プレミアム会員には出さない。広告会社の取り分を引いたあとの受取額）
+        ad_rev = (mau - prem) * AD_OPEN * AD_SHOW * p['ad_yen'] / 1000 if (y, mo) >= AD_START else 0
+        rev = t_rev + p_rev + s_rev + a_rev + ad_rev
         # 売上原価
         fee = (t_rev + p_rev) * FEE_IAP + s_rev * FEE_CARD
         base = 0 if (y, mo) < (2027, 4) else 5000 if y == 2027 else 25000
@@ -139,7 +146,7 @@ def run(p):
         op = gross - sga
         cum += op
         rows.append(dict(m=m, y=y, mo=mo, new=n, reg=reg, mau=mau, prem=prem, shops=shops,
-                         t=t_rev, p=p_rev, s=s_rev, a=a_rev, rev=rev, fee=fee, infra=infra,
+                         t=t_rev, p=p_rev, s=s_rev, a=a_rev, ad=ad_rev, rev=rev, fee=fee, infra=infra,
                          gross=gross, partner=partner, sga=sga, op=op, cum=cum, **fc))
     return rows
 
@@ -147,7 +154,7 @@ def yearly(rows):
     out = {}
     for r in rows:
         d = out.setdefault(r['y'], dict(y=r['y']))
-        for k in ('new', 't', 'p', 's', 'a', 'rev', 'fee', 'infra', 'gross', 'partner', 'sga', 'op',
+        for k in ('new', 't', 'p', 's', 'a', 'ad', 'rev', 'fee', 'infra', 'gross', 'partner', 'sga', 'op',
                   'mkt', 'ppl', 'dev', 'legal', 'research', 'other'):
             d[k] = d.get(k, 0) + r[k]
         d['reg'] = r['reg']; d['mau'] = r['mau']; d['prem'] = r['prem']; d['shops'] = r['shops']; d['cum'] = r['cum']
@@ -167,6 +174,6 @@ if __name__ == '__main__':
         rows = run(p)
         print('==', p['name'], summary(rows))
         for d in yearly(rows):
-            print(d['y'], 'reg %7.0f mau %7.0f prem %5.0f shops %4.0f | t %6.1f p %6.1f s %6.1f a %6.1f rev %7.1f | gross %7.1f sga %7.1f op %7.1f cum %7.1f (万円)' % (
-                d['reg'], d['mau'], d['prem'], d['shops'], d['t'] / 1e4, d['p'] / 1e4, d['s'] / 1e4, d['a'] / 1e4,
+            print(d['y'], 'reg %7.0f mau %7.0f prem %5.0f shops %4.0f | t %6.1f p %6.1f s %6.1f a %6.1f ad %5.1f rev %7.1f | gross %7.1f sga %7.1f op %7.1f cum %7.1f (万円)' % (
+                d['reg'], d['mau'], d['prem'], d['shops'], d['t'] / 1e4, d['p'] / 1e4, d['s'] / 1e4, d['a'] / 1e4, d['ad'] / 1e4,
                 d['rev'] / 1e4, d['gross'] / 1e4, d['sga'] / 1e4, d['op'] / 1e4, d['cum'] / 1e4))

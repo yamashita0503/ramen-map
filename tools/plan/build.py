@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import html, math, sys
-from model import run, yearly, summary, BASE, CONS, OPT, RESEARCH, STICKER, STICKER_N, ret, ym
+from model import run, yearly, summary, BASE, CONS, OPT, RESEARCH, STICKER, STICKER_N, AD_OPEN, AD_SHOW, AD_FULL_YEN, ret, ym
 
 OUT = sys.argv[1]
 SC = [('base', BASE), ('cons', CONS), ('opt', OPT)]
@@ -38,7 +38,7 @@ def g(term, gid, label=None):
     return f'<a class="gl" href="#g-{gid}">{esc(label or term)}</a>'
 
 # ---------- 図：売上の積み上げ棒（年） ----------
-STREAMS = [('t', '過去写真チケット', 's1'), ('p', '麺歴プレミアム', 's2'), ('s', '店舗向けプラン', 's3'), ('a', 'タイアップ・紹介料', 's4')]
+STREAMS = [('t', '過去写真チケット', 's1'), ('p', '麺歴プレミアム', 's2'), ('s', '店舗向けプラン', 's3'), ('a', 'タイアップ・紹介料', 's4'), ('ad', 'アプリ内広告', 's5')]
 def legend(items):
     return '<div class="lg">' + ''.join(f'<span><i class="sw {c}"></i>{esc(n)}</span>' for n, c in items) + '</div>'
 
@@ -164,7 +164,8 @@ TASKS = {
  '収益化': [('過去写真チケット（アプリ内課金）', (2027, 5), (2027, 6), (2027, 7)),
            ('麺歴プレミアム（月額）', (2028, 1), (2028, 3), (2028, 4)),
            ('店舗向けプラン β（無料・新店から）', (2028, 1), (2028, 6), (2028, 7)),
-           ('タイアップ・紹介料', (2028, 7), (2028, 12), None)],
+           ('タイアップ・紹介料', (2028, 7), (2028, 12), None),
+           ('アプリ内広告（準備 → 半分の人で試す）', (2028, 2), (2028, 6), (2028, 7))],
  'マーケティング': [('SNS発信・初期コミュニティ', (2026, 12), (2028, 12), None),
                  ('無料の認証ステッカー（50店）', (2027, 10), (2027, 12), None),
                  ('1万人記念 YouTube TOP10 発表', (2027, 11), (2027, 12), (2028, 1)),
@@ -198,7 +199,7 @@ def gantt():
         o.append(f'<text class="ax" x="{cx(i) + CW / 2}" y="{TOP - 6}" text-anchor="middle">{m_}</text>')
         if m_ == 1:
             o.append(f'<text class="yr" x="{cx(i) + 3}" y="{TOP - 28}">{y_}年</text><line class="bl" x1="{cx(i)}" x2="{cx(i)}" y1="{TOP - 40}" y2="{H - 4}"/>')
-    tx = cx(0) + CW * 28 / 31
+    tx = cx(0) + CW * 29 / 31
     for r, (kind, item, c, _) in enumerate(rows):
         y = TOP + RH * r
         if kind == 'fit':
@@ -221,7 +222,7 @@ def gantt():
             for gname, gm, cond in GATES:
                 gx = cx(mi(*gm)) + CW / 2
                 o.append(f'<path class="gate mk" tabindex="0" d="M{gx},{y + 2}l10,10l-10,10l-10,-10z" data-tip="{esc(f"{gname}（{gm[0]}年{gm[1]}月）：{cond}")}"/><text class="gtx" x="{gx}" y="{y + 16}" text-anchor="middle">{gname[1]}</text>')
-    o.append(f'<line class="today" x1="{tx:.1f}" x2="{tx:.1f}" y1="{TOP - 40}" y2="{H - 20}"/><text class="tdl" x="{cx(1) - 4}" y="{H - 6}" text-anchor="end">今日（12/28）</text>')
+    o.append(f'<line class="today" x1="{tx:.1f}" x2="{tx:.1f}" y1="{TOP - 40}" y2="{H - 20}"/><text class="tdl" x="{cx(1) - 4}" y="{H - 6}" text-anchor="end">今日（12/29）</text>')
     o.append('</svg>')
     return ''.join(o)
 
@@ -273,7 +274,7 @@ def tornado():
     import copy
     base_rev = Y['base'][2]['rev']
     drivers = [('新規登録数', 'user_mult'), ('継続率', ('ret_floor', 'ret_top')), ('チケット初回購入率', 't_first'),
-               ('チケットの追加購入率', 't_rep'), ('プレミアム加入率', 'p_rate'), ('店舗の契約ペース', 's_k')]
+               ('チケットの追加購入率', 't_rep'), ('プレミアム加入率', 'p_rate'), ('店舗の契約ペース', 's_k'), ('アプリ内広告の単価', 'ad_yen')]
     res = []
     for name, key in drivers:
         vals = []
@@ -307,7 +308,7 @@ def pl_table(k):
         return f'<tr class="{cls}"><th>{label}</th>{cells}</tr>'
     rate = lambda a, b: (lambda d: '—' if d[b] == 0 else ('▲' if d[a] < 0 else '') + f'{abs(d[a] / d[b] * 100):.0f}%')
     o = ['<div class="tw"><table class="tb num"><thead><tr><th>万円</th>' + ''.join(f'<th>{d["y"]}年</th>' for d in yrs) + '</tr></thead><tbody>',
-         row('売上高', 'rev', cls='em'), row('　過去写真チケット', 't'), row('　麺歴プレミアム', 'p'), row('　店舗向けプラン', 's'), row('　タイアップ・紹介料', 'a'),
+         row('売上高', 'rev', cls='em'), row('　過去写真チケット', 't'), row('　麺歴プレミアム', 'p'), row('　店舗向けプラン', 's'), row('　タイアップ・紹介料', 'a'), row('　アプリ内広告', 'ad'),
          row('売上原価', fn=lambda d: man_s(d['fee'] + d['infra'])), row('　決済手数料（ストア・カード）', 'fee'), row('　インフラ・AI', 'infra'),
          row('売上総利益（粗利）', 'gross', cls='em'), row('　粗利率', fn=rate('gross', 'rev')),
          row('販売費及び一般管理費', 'sga'), row('　マーケティング', 'mkt'), row('　人件費・業務委託・役員報酬', 'ppl'), row('　パートナー報酬（売上の10%）', 'partner'),
@@ -345,7 +346,7 @@ def per_scn(fn):
 b29 = Y['base'][2]
 arpu29 = b29['rev'] / (b29['mau_avg'] * 12)
 act_months = sum(ret(BASE, k) for k in range(36))
-recurring = (b29['p'] + b29['a'] - 0) / (b29['mau_avg'] * 12) + BASE['t_rep'] * BASE['t_rep_yen']
+recurring = (b29['p'] + b29['a'] + b29['ad']) / (b29['mau_avg'] * 12) + BASE['t_rep'] * BASE['t_rep_yen']
 ltv_rev = BASE['t_first'] * BASE['t_first_yen'] + recurring * act_months
 gm29 = b29['gross'] / b29['rev']
 ltv = ltv_rev * gm29 * (1 - 0.10)
@@ -379,6 +380,22 @@ o_ = {d['y']: d for d in Y['opt']}
 first_op_year = next(d['y'] for d in Y['base'] if d['op'] > 0)
 share31 = {key: b[2031][key] / b[2031]['rev'] for key, _, _ in STREAMS}
 
+# アプリ内広告：1人あたりの収入と、継続率がどれだけ下がると元が取れなくなるか
+ad_n = AD_OPEN * AD_SHOW
+ad_u = ad_n * BASE['ad_yen'] / 1000
+ad_u_full = ad_u + AD_OPEN * AD_FULL_YEN / 1000
+def ad_break():
+    rev31 = lambda p: yearly(run(p))[-1]['rev']
+    goal = rev31(dict(BASE, ad_yen=0)); lo, hi = 0.5, 1.0
+    for _ in range(40):
+        f = (lo + hi) / 2
+        if rev31(dict(BASE, ret_floor=BASE['ret_floor'] * f, ret_top=BASE['ret_top'] * f)) < goal: lo = f
+        else: hi = f
+    return 1 - hi
+ad_loss = ad_break()
+ad_stop = round(30 * ad_loss)   # 4週後の継続率30%を基準にした、止める目安（ポイント）
+assert ad_stop == 2, ad_loss
+
 def tile(label, value, note=''):
     return f'<div class="tile"><div class="l">{label}</div><div class="v">{value}</div><div class="d">{note}</div></div>'
 
@@ -406,7 +423,7 @@ def bm_diagram():
     cap(10, 126, '麺歴へ：写真と記録（UGC）', False); cap(10, 144, '麺歴から：記録・順位・制覇マップ', False)
     cap(10, 262, '麺歴へ：¥ チケット・プレミアム', True)
     cap(710, 126, '麺歴へ：¥ 店舗向けプラン', True, 'end'); cap(710, 144, '麺歴から：実食データの分析・送客', False, 'end')
-    cap(710, 244, '麺歴から：熱心なファンとの接点', False, 'end'); cap(710, 262, '麺歴へ：¥ 協賛・紹介料', True, 'end')
+    cap(710, 244, '麺歴から：熱心なファンとの接点', False, 'end'); cap(710, 262, '麺歴へ：¥ 協賛・紹介料・広告料', True, 'end')
     cap(280, 30, '麺歴から：¥ 手数料15%', True, 'end')
     for k, (x, y, w, h, t, sub) in box.items():
         me = k == 'C'
@@ -440,11 +457,11 @@ P.append(f'''<!DOCTYPE html>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&text=%E9%BA%BA%E6%AD%B4&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="plan.css?v=4">
+<link rel="stylesheet" href="plan.css?v=5">
 </head>
 <body>
 <header class="cover"><div class="wrap">
-<p class="kick">事業計画書　2026年12月28日　第3版</p>
+<p class="kick">事業計画書　2026年12月29日　第4版</p>
 <h1><span class="logo">麺歴</span><span class="yomi">めんれき</span></h1>
 <p class="tag">一杯ずつ、麺歴を刻め。</p>
 <p class="lead">実食認証つきラーメン記録・発見アプリ　5か年事業計画（2027年1月〜2031年12月）</p>
@@ -464,12 +481,13 @@ P.append(f'''<section>{h2('sum')}
 {tile('2031年末の累計登録', ppl(b[2031]['reg']), f'{g("MAU", "mau")} {ppl(b[2031]["mau"])}')}
 </div>
 <p class="note">金額は税抜・円。特に断りがない数字は「標準シナリオ」です。<b>開発費は、代表が自分で開発する前提で全期間0円</b>としています。代表の人件費も2029年まで0円（自己資金・兼業で運営）とし、2030年から役員報酬を計上しています。</p>
+<p class="note">第4版で変えたこと：5つ目の収入として、<a href="#ads">アプリ内の小さな広告</a>を追加（2028年7月から。2031年の売上 +{man(b[2031]['ad'])}万円）。</p>
 <p class="note">第3版で変えたこと：<a href="#act">仮定から考えた5つの手</a>を、アプリと計画に反映（無料の認証ステッカーの費用 {STICKER / 1e4:.1f}万円を追加）。</p>
 <p class="note">第2版で変えたこと：フィットジャーニーとデプスインタビューの章を追加（仮定のインタビューつき）、開発費を0円に変更（インタビューの謝礼を追加）、関門G1を2027年1月から2月に変更。</p>
 <ul class="pts">
 <li><b>事業：</b>撮るだけで記録が残り、撮った位置と時刻が店と一致した一杯にだけ「{g('実食認証', 'verify')}」が付くラーメン記録・発見アプリ。自己申告の口コミが中心の市場で、確かめられる一次データそのものが{g('参入障壁（モート）', 'moat')}になります。</li>
 <li><b>市場機会：</b>ラーメン店市場は2025年度見込みで8,855億円と過去最高。2027年度にも1兆円台に届く見通しです<sup><a href="#src1">1</a></sup>。価格上昇（「千円の壁」）で「一杯を外したくない」需要が強まっています。</li>
-<li><b>収益モデル：</b>{g('フリーミアム', 'freemium')}。①過去写真チケット ②麺歴プレミアム ③店舗向けプラン ④タイアップ・紹介料の4本柱。<b>ランキングの順位はお金で売りません。</b></li>
+<li><b>収益モデル：</b>{g('フリーミアム', 'freemium')}。①過去写真チケット ②麺歴プレミアム ③店舗向けプラン ④タイアップ・紹介料 ⑤アプリ内広告の5つ。柱は①〜③で、広告は足しにします。<b>ランキングの順位はお金で売りません。</b></li>
 <li><b>数値計画：</b>売上高は {YEARS[0]}年 {man(b[2027]['rev'])}万円 → 2029年 {man(b[2029]['rev'])}万円 → 2031年 {man(b[2031]['rev'])}万円。{first_op_year}年に通年で営業黒字になり、累積黒字化は{ymj(S['base']['cum_pos'])}です。</li>
 <li><b>進め方：</b>5つの関門（{g('ステージゲート', 'gate')}）を置き、{g('KPI', 'kpi')}に届かなければ次の投資をしません。小さく試して直す{g('リーンスタートアップ', 'lean')}の進め方です。</li>
 <li><b>次の一手：</b>{g('フィットジャーニー', 'fit')}の最初の段階です。2027年1〜2月に{g('デプスインタビュー', 'depth')}で14人に話を聞き、困りごとが本当にあるかを確かめます。先に行った仮定のインタビューでは、「実食の証明」と「店舗向け」の仮説が弱そうだと出たので、<a href="#act">打つ手</a>をできるものから先に入れました。</li>
@@ -751,13 +769,14 @@ P.append(f'''<section>{h2('di')}
 
 # ビジネスモデル
 rows_bm = [('①', '過去写真チケット', 'スマホに残る昔のラーメン写真を、サーバーの検証（位置・日付・同じ写真の使い回しなど）に通ったものだけ「実食認証（過去の写真）」にする', '最初の30枚は無料（15枚案も検討中）。1枚100円／10枚900円／100枚5,000円', '2027年7月', 't'),
-           ('②', '麺歴プレミアム', '詳しい統計、1年の「麺歴レポート」、写真の高画質保存、制覇マップの高画質出力と着せ替え', '月400円', '2028年4月', 'p'),
+           ('②', '麺歴プレミアム', '広告なし、詳しい統計、1年の「麺歴レポート」、写真の高画質保存、制覇マップの高画質出力と着せ替え', '月400円', '2028年4月', 'p'),
            ('③', '店舗向けプラン', '「何回目で来なくなるか」を見せる1画面、自店の評価と系統別順位、常連の数、店頭POP、お知らせ掲載', '月3,000円', '2028年7月（β版は1月から無料・新店から）', 's'),
-           ('④', 'タイアップ・紹介料', '麺歴アワードの協賛、お取り寄せラーメンなどの紹介料（成果報酬）', '協賛は個別。紹介料は購入額の8%前後', '2028年7月', 'a')]
+           ('④', 'タイアップ・紹介料', '麺歴アワードの協賛、お取り寄せラーメンなどの紹介料（成果報酬）', '協賛は個別。紹介料は購入額の8%前後', '2028年7月', 'a'),
+           ('⑤', 'アプリ内広告', '一覧の中に出す小さな枠の広告。撮影や記録の画面には出さない。プレミアム会員には出さない', f'表示1,000回あたり約{BASE["ad_yen"]}円を広告会社から受け取る', '2028年7月（4〜6月に半分の人で試す）', 'ad')]
 P.append(f'''<section>{h2('bm')}
-<p>{g('フリーミアム', 'freemium')}です。記録・実食認証・ランキング・制覇マップは無料のまま、深く使いたい人と店舗・企業から収益を得ます。個人向けは{g('B2C', 'b2c')}、店舗向けは月額の{g('SaaS', 'saas')}です。</p>
+<p>{g('フリーミアム', 'freemium')}です。記録・実食認証・ランキング・制覇マップは無料のまま、深く使いたい人と店舗・企業から収益を得ます。アプリ内の広告は、無料で使う人の分のサーバー代を補う足しです。個人向けは{g('B2C', 'b2c')}、店舗向けは月額の{g('SaaS', 'saas')}です。</p>
 <div class="cw">{bm_diagram()}</div>
-<p class="note">青い実線（¥）はお金、灰色の点線は価値・データの流れです。スマホアプリ内の支払いはApple・Googleの{g('アプリ内課金', 'iap')}を使い、手数料15%を見込みます。</p>
+<p class="note">青い実線（¥）はお金、灰色の点線は価値・データの流れです。スマホアプリ内の支払いはApple・Googleの{g('アプリ内課金', 'iap')}を使い、手数料15%を見込みます。下の表の構成比は四捨五入のため、合計が100%にならないことがあります。</p>
 <div class="tw"><table class="tb"><thead><tr><th></th><th>収益源</th><th>中身</th><th>価格（仮）</th><th>開始</th><th>2031年の構成比</th></tr></thead><tbody>
 {''.join(f'<tr><th>{n}</th><td><i class="sw {STREAMS[i][2]}"></i><b>{t}</b></td><td>{d}</td><td>{pr}</td><td>{st}</td><td class="r">{share31[k] * 100:.0f}%</td></tr>' for i, (n, t, d, pr, st, k) in enumerate(rows_bm))}
 </tbody></table></div>
@@ -769,8 +788,24 @@ P.append(f'''<section>{h2('bm')}
 </tbody></table></div>
 <p><b>もうけの計算：</b>有料の店の数 × 月3,000円です。標準シナリオでは2031年末に約{b[2031]['shops']:,.0f}店で、その年の売上は{man(b[2031]['s'])}万円。1店あたり月に約{3000 * (1 - 0.036 - 0.10):,.0f}円が残ります（カード決済の手数料3.6%と、発信パートナーの取り分10%を引いた後）。</p>
 <p class="callout"><b>始める前に必要なこと：</b>いまの「データと位置情報の扱い」では、記録をほかの会社に渡さないと約束しています。店に見せるのは、参加に同意した人の記録を合計した人数だけにし、10人以上たまった店に限ります（だれが来たかは見せません）。β版の前に、この説明を書き直して同意を取り直します。</p>
+<h3 id="ads">アプリ内広告の進め方（小さく、あとから）</h3>
+<p>ここでの広告は、麺歴の画面に載せて<b>お金を受け取る</b>広告です。人を集めるために<b>お金を払う</b>広告とは別です。</p>
+<div class="tiles t3">
+{tile('1人あたりの広告収入', f'月 約{ad_u:.1f}円', f'月{AD_OPEN}回開く × 1回{AD_SHOW}回表示 × ' + g('eCPM', 'ecpm') + f' {BASE["ad_yen"]}円 ÷ 1,000')}
+{tile('2031年の広告収入', f'{man(b[2031]["ad"])}万円', f'売上の{share31["ad"] * 100:.0f}%。保守 {man(c_[2031]["ad"])}万円／強気 {man(o_[2031]["ad"])}万円')}
+{tile('サーバー代をまかなう割合', f'約{b[2031]["ad"] / b[2031]["infra"] * 100:.0f}%', f'2031年のインフラ・AI費 {man(b[2031]["infra"])}万円に対して')}
+</div>
+<div class="tw"><table class="tb"><thead><tr><th></th><th>決めたこと</th><th>理由</th></tr></thead><tbody>
+<tr><th>出す場所</th><td>記録の一覧、お店さがしの結果、ランキングの下。1画面に1つまで</td><td>見終わったところなら、じゃまになりにくい</td></tr>
+<tr><th>出さない場所</th><td>撮影から保存まで、共有する画像、店舗向けの画面、プレミアム会員の画面</td><td>「撮るだけで残る」がいちばんの良さなので、そこは守る</td></tr>
+<tr><th>使わない形</th><td>画面いっぱいに出る広告、動画広告</td><td>開くたびに1回足すと、1人あたり月 約{ad_u_full:.0f}円に増える。でも開くのは月{AD_OPEN}回ほどなので、その1回をじゃますると続ける人が減りやすい</td></tr>
+<tr><th>見せ方</th><td>「広告」と書き、ランキングの行には混ぜない。ラーメン店の広告は出ないように設定する</td><td>順位をお金で買ったように見せないため</td></tr>
+<tr><th>使う情報</th><td>記録・写真・位置・アカウントの情報は、広告会社に渡さない。行動を追って出し分ける広告は使わない</td><td>「記録は広告に使わない」という今の約束を守るため</td></tr>
+</tbody></table></div>
+<p class="callout"><b>やめる条件：</b>2028年4〜6月に新しく登録した人を半分ずつに分け、広告ありとなしを比べます（{g('A/Bテスト', 'abtest')}）。4週後の継続率が{ad_stop}ポイント以上低ければ（例：30% → {30 - ad_stop}%）、広告は入れません。計算では、継続率がいまの想定より約{ad_loss * 100:.0f}%下がるだけで、2031年の広告収入と同じ額をほかの売上で失うためです。</p>
+<p class="note">1,000回表示あたりの金額は仮置きです。日本のゲームアプリの平均は、小さな枠の広告で約0.6〜0.9ドル（2024年4〜6月）<sup><a href="#src12">12</a></sup>。ゲームではなく、行動も追わないので低めに見て、標準{BASE['ad_yen']}円、保守{CONS['ad_yen']}円、強気{OPT['ad_yen']}円としました（1ドル150円で計算）。広告を出すと、端末の情報やIPアドレスは広告会社に届きます。始める前に「データと位置情報の扱い」を書き直し、{g('外部送信規律', 'gaibu')}への対応を専門家に確認します。</p>
 <div class="rule"><p class="l">守ること</p><ul>
-<li><b>順位と評価はお金で動かさない。</b>店舗向けプランやスポンサーは、ランキングに一切影響しません（ステマ規制・{g('景品表示法', 'keihyo')}への対応であり、信用そのものを守るため）。</li>
+<li><b>順位と評価はお金で動かさない。</b>店舗向けプラン・スポンサー・広告は、ランキングに一切影響しません（ステマ規制・{g('景品表示法', 'keihyo')}への対応であり、信用そのものを守るため）。</li>
 <li><b>有料の過去写真は「通算部門」だけ。</b>年間ランキングは、その場で撮った実食認証だけで決めます。お金で上位に入れない形にします。</li>
 <li><b>買う前に、場所の情報がない写真は認証されないことをはっきり示す。</b>選んだ写真を先に判定して「場所あり 32枚／場所なし 8枚」のように見せ、必要な分だけ買えるようにします。</li>
 </ul></div>
@@ -780,7 +815,7 @@ P.append(f'''<section>{h2('bm')}
 # GTM
 PH = [('p1', 'Phase 1　検証', '2027年1〜6月', 'インタビュー、友人テスト、規約', '本登録 1,000人'),
       ('p2', 'Phase 2　立ち上げ', '2027年7〜12月', 'iPhone版（目玉は過去写真）、みんなのランキング、ステッカー', '累計 1万人'),
-      ('p3', 'Phase 3　拡大', '2028年', 'Android版、アワード、プレミアム、店舗β', '累計 5万人'),
+      ('p3', 'Phase 3　拡大', '2028年', 'Android版、アワード、プレミアム、店舗β、アプリ内広告', '累計 5万人'),
       ('p4', 'Phase 4　多角化', '2029年', '店舗プラン本格化、協賛、法人化', '累計 15万人'),
       ('p5', 'Phase 5　スケール', '2030〜2031年', '体制強化、全国アワード', '累計 50万人')]
 P.append(f'''<section>{h2('gtm')}
@@ -805,7 +840,7 @@ P.append(f'''<section>{h2('gtm')}
 <tr><th>麺歴アワード</th><td>受賞店にステッカー・POPを配り、店頭とお店のSNSで広げてもらう</td><td>掲示店舗数、店舗経由の登録</td></tr>
 <tr><th>{g('PR', 'pr')}・{g('ASO', 'aso')}</th><td>アワード発表のプレスリリース。App Storeの検索語と画像を整える</td><td>掲載数、ストアの転換率</td></tr>
 </tbody></table></div>
-<p class="callout"><b>広告に頼らない理由：</b>登録者1人あたりの{g('LTV', 'ltv')}（3年・粗利）は約{ltv:,.0f}円です。{g('LTV/CAC', 'ltvcac')}を3倍以上に保つには、1人を集める費用（{g('CAC', 'cac')}）を約{ltv / 3:,.0f}円以内に抑える必要があり、ネット広告では届きません。だから口コミとPRを主役にします（詳しくは<a href="#ue">ユニットエコノミクス</a>）。</p>
+<p class="callout"><b>広告費をかけて集めない理由：</b>登録者1人あたりの{g('LTV', 'ltv')}（3年・粗利）は約{ltv:,.0f}円です。{g('LTV/CAC', 'ltvcac')}を3倍以上に保つには、1人を集める費用（{g('CAC', 'cac')}）を約{ltv / 3:,.0f}円以内に抑える必要があり、ネット広告では届きません。だから口コミとPRを主役にします（詳しくは<a href="#ue">ユニットエコノミクス</a>）。</p>
 </section>''')
 
 # ロードマップ
@@ -835,7 +870,7 @@ P.append(f'''<section>{h2('kpi')}
 <li><b>{g('課金率', 'cvr')}</b> ← 過去写真の枚数、プレミアムの中身</li>
 <li><b>{g('ARPPU', 'arppu')}</b> ← チケットの単価・まとめ買い</li></ul></div>
 <div class="br"><div class="node">店舗向け売上<br><small>＝ 有料店舗数 × 月3,000円</small></div><ul><li>有料店舗数 ← 無料ステッカーを貼った店、実食データの量</li><li>{g('チャーンレート', 'churn')} ← 「何回目で来なくなるか」が役立つか</li></ul></div>
-<div class="br"><div class="node">協賛・紹介料</div><ul><li>協賛 ← アワードの知名度</li><li>紹介料 ← MAU × 購入率</li></ul></div>
+<div class="br"><div class="node">協賛・紹介料・広告</div><ul><li>協賛 ← アワードの知名度</li><li>紹介料 ← MAU × 購入率</li><li>アプリ内広告 ← 表示回数 × {g('eCPM', 'ecpm')}（継続率を下げない範囲で）</li></ul></div>
 </div></div>
 <h3>{g('ファネル', 'funnel')}（目標の転換率・訪問1万人あたり）</h3>
 <div class="funnel">{''.join(f'<div class="fr"><span class="fl">{n}</span><span class="fb"><i class="f{i}" style="width:{max(v / 100, 1.2):.1f}%"></i></span><span class="fnv">{v:,}人<small>{r}</small></span></div>' for i, (n, v, r) in enumerate(FUN))}</div>
@@ -871,6 +906,8 @@ P.append(f'''<section>{h2('rev')}
 <tr><th>プレミアムの加入率（MAU比・月）／解約率</th><td>0.14%／5%</td><td>0.2%／5%</td><td>0.25%／5%</td></tr>
 <tr><th>店舗の新規契約（累計登録1,000人あたり・月）</th><td>0.07店</td><td>0.12店</td><td>0.16店</td></tr>
 <tr><th>アワード協賛（2029年 → 2031年）</th><td>15万 → 150万円</td><td>50万 → 500万円</td><td>75万 → 750万円</td></tr>
+<tr><th>アプリ内広告（1,000回表示あたり）</th><td>{CONS['ad_yen']}円</td><td>{BASE['ad_yen']}円</td><td>{OPT['ad_yen']}円</td></tr>
+<tr><th>アプリ内広告の表示回数</th><td colspan="3">プレミアム会員を除くMAU1人あたり月{ad_n}回（月{AD_OPEN}回開く × {AD_SHOW}回）。2028年7月から</td></tr>
 <tr><th>マーケティング費・人件費</th><td>標準の40%・30%</td><td>PLのとおり</td><td>標準の150%・130%</td></tr>
 <tr><th>共通</th><td colspan="3">ストア手数料15%（スマホ新法後の手数料10%＋決済5%<sup><a href="#src4">4</a></sup>）、カード決済3.6%、インフラ・AIはMAU1人あたり月6円＋固定費、店舗の解約率は月3%、Android版公開（2028年1月）まではiPhone利用者を65%、季節変動（冬に多い）を反映</td></tr>
 </tbody></table></div>
@@ -922,6 +959,7 @@ P.append(f'''<section>{h2('sens')}
 <ul class="pts">
 <li><b>いちばん効くのは新規登録数：</b>±20%で、売上が約{(top[2] - top[1]) / 2e4:,.0f}万円上下します。シェア画像とアワードの効果を毎月測ります。</li>
 <li><b>継続率の影響が小さく見えるのは、売上の多くがチケットの初回購入（新規）から来るため</b>です。新規が鈍ると売上も鈍る構造なので、継続課金（プレミアム・店舗向け）の比率を上げることが中期の課題です。</li>
+<li><b>広告の単価はほとんど効かない：</b>±20%動いても、2029年の売上は約{b[2029]['ad'] * 0.2 / 1e4:,.0f}万円しか変わりません。広告は、じゃまにならないことを優先します。</li>
 </ul>
 </section>''')
 
@@ -937,7 +975,8 @@ RISKS = [(1, '大手アプリによる機能のまね', 3, 2, '早く出して�
          (9, 'プライバシー（記録から生活圏が分かる）', 3, 1, '公開は本人の同意制。日時をぼかし、自宅の近くを隠す設定'),
          (10, '資金決済法（チケットの未使用残高）', 2, 1, '基準日（3月末・9月末）の残高を見張る。1,000万円を超えそうなら届出と供託、または有効期限6か月以内に'),
          (11, 'AI・サーバー費のふくらみ', 1, 2, '1人1日の上限と、月の予算を超えたら止める仕組み'),
-         (12, '開発が代表1人に集中している', 3, 2, '開発費0円の裏返し。コードと手順を残して、止まっても引き継げる形にする。G4のあとは外注費を出せる余力を作る')]
+         (12, '開発が代表1人に集中している', 3, 2, '開発費0円の裏返し。コードと手順を残して、止まっても引き継げる形にする。G4のあとは外注費を出せる余力を作る'),
+         (13, 'アプリ内広告がじゃまになり、続ける人が減る', 2, 2, f'小さな枠だけにし、撮影と記録の画面には出さない。半分の人で試し、4週後の継続率が{ad_stop}ポイント以上下がったら入れない')]
 def risk_grid():
     lv = {1: '低', 2: '中', 3: '高'}
     o = ['<div class="rg" role="table" aria-label="リスクの重大度マップ"><div class="rh"></div>']
@@ -1044,6 +1083,7 @@ GLOSS = [
   ('b2c', 'B2C・B2B', 'B2C（Business to Consumer）は個人向けの取引、B2B（Business to Business）は企業・店舗向けの取引。'),
   ('saas', 'SaaS（Software as a Service）', 'インターネット経由で、月額などで提供するソフトウェア。店舗向けプランがこれにあたる。'),
   ('iap', 'アプリ内課金（IAP）', 'アプリの中で、AppleやGoogleの決済を通して売る方法。使うとなくなる「消費型」（チケットなど）と、毎月自動で更新される「サブスクリプション」がある。'),
+  ('ecpm', 'eCPM（1,000回表示あたりの広告収入）', '広告が1,000回表示されたときに、アプリの運営者が受け取る金額の目安。広告収入 ＝ 表示回数 × eCPM ÷ 1,000。'),
  ]),
  ('指標（KPI）', [
   ('kgi', 'KGI（Key Goal Indicator）', '最終的な目標の数字。この計画では売上高。'),
@@ -1056,6 +1096,7 @@ GLOSS = [
   ('churn', 'チャーンレート（解約率）', '有料会員や契約店舗が、一定期間にやめる割合。'),
   ('cohort', 'コホート', '同じ時期に登録した利用者のまとまり。継続率はコホートごとに追う。'),
   ('cvr', 'CVR・課金率', 'CVR（Conversion Rate）は次の段階に進んだ人の割合。課金率はお金を払った人の割合。'),
+  ('abtest', 'A/Bテスト', '利用者を2つの組に分けて違うものを見せ、どちらの結果が良いかを比べる方法。'),
   ('arpu', 'ARPU（Average Revenue Per User）', '利用者1人あたりの平均売上。'),
   ('arppu', 'ARPPU（Average Revenue Per Paying User）', 'お金を払った人1人あたりの平均売上。'),
   ('ltv', 'LTV（Life Time Value）', '1人の顧客が、使い始めてからやめるまでにもたらす利益（または売上）の合計。'),
@@ -1082,6 +1123,7 @@ GLOSS = [
   ('keihyo', '景品表示法', '実際よりよく見せる表示や、過大な景品を禁止する法律。懸賞の景品には金額の上限がある。'),
   ('shikin', '資金決済法（前払式支払手段）', '先に代金を受け取るチケットやポイントのルール。自社だけで使えるものは、基準日（3月末・9月末）の未使用残高が1,000万円を超えると届出と供託が必要。有効期限が6か月以内なら対象外。'),
   ('tokusho', '特定商取引法の表記', 'ネットで物やサービスを売る事業者が、名前・連絡先・返品条件などを示す義務。'),
+  ('gaibu', '外部送信規律', '電気通信事業法のルール。利用者の端末の情報をほかの会社に送るとき、送る情報・送り先・目的を知らせる義務。SNSやニュース、検索などのサービスが対象。2023年6月施行。'),
   ('smartphone', 'スマホ新法', 'スマートフォンソフトウェア競争促進法。スマホのアプリストアや決済に競争を促す法律で、2025年12月に全面施行。これを受けてAppleは日本のApp Storeの手数料体系を変えた。'),
  ]),
  ('技術・麺歴の用語', [
@@ -1110,6 +1152,7 @@ P.append('''<section class="src"><h2 id="src">出典</h2><ol>
 <li id="src9"><a href="https://review.firstround.com/how-superhuman-built-an-engine-to-find-product-market-fit/" rel="noopener">First Round Review（英語）</a>（ショーン・エリスの40%の目安）</li>
 <li id="src10">Guest, Bunce, Johnson「<a href="https://doi.org/10.1177/1525822X05279903" rel="noopener">How Many Interviews Are Enough?</a>」Field Methods, 2006年（英語）。60人への聞き取りを分析した研究</li>
 <li id="src11"><a href="https://crexgroup.com/ja/data/column/research-bpo/depth-interview-cost-guide/" rel="noopener">デプスインタビューの費用相場の解説</a>（調査会社に頼む場合の1人あたりの費用と謝礼）</li>
+<li id="src12"><a href="https://www.appadrevenue.com/guides/mobile-ad-ecpm-by-country" rel="noopener">Mobile Ad eCPM by Country（英語）</a>（日本のゲームアプリの広告単価。CAS.AIとTenjinの調査をまとめたもの）、<a href="https://www.soumu.go.jp/main_sosiki/joho_tsusin/d_syohi/gaibusoushin_kiritsu.html" rel="noopener">総務省「外部送信規律」</a></li>
 </ol>
 <p class="note">市場・競合の情報は2026年12月に確認したものです。売上・費用の数字は、上の前提に基づく試算であり、将来の成果を約束するものではありません。</p>
 </section>

@@ -63,7 +63,7 @@ details{margin:8px 0}summary{cursor:pointer;font-size:14px;color:var(--mut)}
 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;margin:10px 0 4px}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 i.sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
-i.s1{background:var(--s1)}i.s2{background:var(--s2)}i.s3{background:var(--s3)}i.s4{background:var(--s4)}i.up{background:var(--s1)}i.dn{background:var(--s8)}
+i.s1{background:var(--s1)}i.s2{background:var(--s2)}i.s3{background:var(--s3)}i.s4{background:var(--s4)}i.s5{background:var(--s5)}i.up{background:var(--s1)}i.dn{background:var(--s8)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0}
 .seg button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);padding:6px 16px;cursor:pointer;min-height:36px}
 .seg button+button{border-left:1px solid var(--line)}

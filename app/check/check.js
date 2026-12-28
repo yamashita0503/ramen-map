@@ -19,7 +19,7 @@ const photo = () => tryIt('RECORD', async () => {
  x.fillStyle = '#7a4a22'; x.fillRect(0, 0, 1200, 900); x.fillStyle = '#f7f2e6'; x.beginPath(); x.arc(600, 450, 330, 0, 7); x.fill(); x.fillStyle = '#9c5a22'; x.beginPath(); x.arc(600, 450, 285, 0, 7); x.fill();
  const b = await new Promise(o => c.toBlob(o, 'image/jpeg', .9)), d = new DataTransfer(); d.items.add(new File([b], 'check.jpg', {type: 'image/jpeg', lastModified: Date.now()}));
  const i = document.querySelector('#cam'); i.files = d.files; i.dispatchEvent(new Event('change')); await wait(3500);
- return {geoState: await geoState(), geoDialog: document.querySelector('#dGeo').open, rec: document.querySelector('#dRec').open};
+ return {perm: await Capacitor.Plugins.Geolocation.checkPermissions().then(r => r.location, e => String(e && e.code || e)), geoDialog: document.querySelector('#dGeo').open, rec: document.querySelector('#dRec').open};
 });
 async function run() {
  round = await count().catch(e => { say('IDB', String(e)); return 0; });
@@ -44,7 +44,7 @@ async function run() {
  for (let i = 0; i < 80 && !document.querySelector('#rCand button'); i++) await wait(500);
  say('REC', {open: document.querySelector('#dRec').open, st: document.querySelector('#rSt').textContent, cand: document.querySelectorAll('#rCand button').length, loc: document.querySelector('#rLoc').textContent, top: Math.round(document.querySelector('#dRec').getBoundingClientRect().top)});
  await shot('record');
- await tryIt('GEO', () => new Promise((o, n) => GEO.getCurrentPosition(p => o({lat: +p.coords.latitude.toFixed(3), lng: +p.coords.longitude.toFixed(3), acc: Math.round(p.coords.accuracy)}), n, {timeout: 12000})), 14000);
+ await tryIt('GEO', () => Capacitor.Plugins.Geolocation.getCurrentPosition({timeout: 12000}).then(p => ({lat: +p.coords.latitude.toFixed(3), lng: +p.coords.longitude.toFixed(3), acc: Math.round(p.coords.accuracy)})), 14000);
  say('DONE', '1');
 }
 if (document.readyState === 'complete') run(); else addEventListener('load', run);

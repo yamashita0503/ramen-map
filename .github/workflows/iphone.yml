@@ -1,0 +1,93 @@
+# iPhoneアプリの組み立てと動作確認。GitHubのMacを使うので、手元にMacはいらない。
+#   組み立て：本物のiPhone向けに組み立てられるか（署名はまだしない）
+#   動かす　：仮のiPhoneに入れて開き、画面の写真と結果を残す
+name: iPhoneアプリ
+on:
+  push:
+    branches: [iphone-app]
+    paths: ['app/**', 'app.js', 'style.css', '*.html', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+jobs:
+  build:
+    name: 組み立て
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: 部品をそろえる
+        run: |
+          node -v; xcodebuild -version
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-fund --no-audit; else npm install --ignore-scripts --no-fund --no-audit; fi
+          npx cap telemetry off || true
+          npm run sync
+      - name: iPhone向けに組み立てる
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning: .*App/|BUILD|Compiling App" | tail -n 40
+          APP=build/Build/Products/Release-iphoneos/App.app; du -sh "$APP"; ls "$APP" | head -30; ! ls "$APP/public/check.js" 2>/dev/null
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build
+          path: |
+            app/build.log
+            app/package-lock.json
+            app/ios/App/CapApp-SPM/Package.swift
+  run:
+    name: 仮のiPhoneで動かす
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      CHECK: '1'
+      ID: io.github.yamashita0503.menreki
+    steps:
+      - uses: actions/checkout@v7
+      - name: 仮のiPhoneを起動しておく
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
+          echo "U=$U" >> "$GITHUB_ENV"; xcrun simctl boot "$U"
+      - name: 部品をそろえる
+        run: |
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-fund --no-audit; else npm install --ignore-scripts --no-fund --no-audit; fi
+          npx cap telemetry off || true
+          npm run sync
+      - name: 組み立てる
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$U" -derivedDataPath build build | tee sim.log | grep -E "error:|BUILD" | tail -n 30
+      - name: 開いて、画面を写真に撮る
+        run: |
+          mkdir -p out; xcrun simctl bootstatus "$U" -b | tail -n 1
+          xcrun simctl spawn "$U" defaults write -g AppleLanguages -array ja; xcrun simctl spawn "$U" defaults write -g AppleLocale ja_JP
+          xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$U" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl privacy "$U" grant location "$ID"; xcrun simctl location "$U" set 35.7061,139.6206
+          round() {
+            : > "out/log$1.txt"; xcrun simctl launch --console-pty --terminate-running-process "$U" "$ID" > "out/log$1.txt" 2>&1 & local P=$! n=0 s=0 k
+            for _ in $(seq 1 180); do
+              k=$(grep -c 'CHK SHOT' "out/log$1.txt" || true)
+              if [ "$k" -gt "$n" ]; then n=$k; name=$(grep 'CHK SHOT' "out/log$1.txt" | tail -n 1 | sed -E 's/.*CHK SHOT ([a-z-]+).*/\1/'); sleep 1; xcrun simctl io "$U" screenshot "out/$1-$n-$name.png" >/dev/null 2>&1; fi
+              grep -q 'CHK DONE' "out/log$1.txt" && break; sleep 1
+            done
+            [ "$n" -gt 0 ] || xcrun simctl io "$U" screenshot "out/$1-none.png"
+            xcrun simctl terminate "$U" "$ID" || true; kill $P 2>/dev/null || true
+          }
+          round 1; round 2
+          echo '--- 結果'; grep -h 'CHK' out/log*.txt | sed -E 's/^.*CHK/CHK/'
+          grep -q 'CHK OPENED 2' out/log2.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: |
+            app/out
+            app/sim.log

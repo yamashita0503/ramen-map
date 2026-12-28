@@ -1,0 +1,18 @@
+{
+  "name": "menreki-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "麺歴のiPhoneアプリ（ウェブ版の画面を中に入れて使う）",
+  "scripts": {
+    "www": "node tools/www.mjs",
+    "sync": "node tools/www.mjs && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

@@ -6,7 +6,9 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_URL = location.origin + location.pathname;
+/* iPhoneアプリの中で動いているか。アプリの中では、共有のリンクはウェブ版のものにする */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const APP_URL = NATIVE ? 'https://yamashita0503.github.io/ramen-map/' : location.origin + location.pathname;
 /* LINEで開いたとき、外のブラウザ（Safari・Chrome）で開かせる印。ほかのブラウザでは何も起きない */
 const SHARE_URL = APP_URL + '?openExternalBrowser=1';
 
@@ -955,7 +957,7 @@ $('#exp').onclick = async () => {
    ・書き出したあと：10杯増えたら、または1杯以上増えて30日たったら
    ・「あとで」：7日たつか、あと5杯記録するまで出さない */
 const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const homeApp = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const homeApp = () => NATIVE || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 function bkState() { const b = S.meta.bk, at = b && num(b.at) ? b.at : 0, bs = [...S.bowls.values()]; return {at, nw: bs.filter(x => (x.ts || 0) > at).length, total: bs.length}; }
 function bkUI() {
  const {at, nw, total} = bkState(), now = Date.now(), z = S.meta.bkSnooze;
@@ -1022,7 +1024,8 @@ let sb = null, sbP = null, syUser = null, syBusy = null, syAgain = false, syT = 
 /* SY：この端末がつながっているアカウント {uid, cur：受け取りの目印, at：最後に同期した時刻}
    SQ：送る列 {"bowls<TAB>記録ID": 直した時刻（消したときはマイナス）}　SI：サーバーにある写真の印 {記録ID: 印} */
 let SY = lsGet(LSY), SQ = lsGet(LSQ) || {}, SI = lsGet(LSI) || {};
-const acctOn = () => !!(SBC.url && SBC.key);
+/* アプリの中では、Googleが中の画面でのログインを断るため、専用の開き方を作るまで出さない */
+const acctOn = () => !NATIVE && !!(SBC.url && SBC.key);
 const acLinked = () => !!(SY && SY.uid);
 const saveSy = () => { lsSet(LSY, SY); lsSet(LSQ, SQ); lsSet(LSI, SI); };
 function mark(c, id, t) { if (!acLinked()) return; SQ[c + '\t' + id] = t; lsSet(LSQ, SQ); clearTimeout(syT); syT = setTimeout(() => { sync(); }, 2500); }

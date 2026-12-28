@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.yamashita0503.menreki",
+  "appName": "麺歴",
+  "webDir": "www",
+  "backgroundColor": "#c8161d",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

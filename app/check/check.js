@@ -6,7 +6,8 @@ const wait = ms => new Promise(o => setTimeout(o, ms));
 const lim = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('時間切れ'); })]);
 const tryIt = async (k, f, ms = 15000) => { try { say(k, {ok: true, v: await lim(f(), ms)}); } catch (e) { say(k, {ok: false, e: String(e && (e.message || e.code) || e), code: e && e.code}); } };
 let round = 0, shots = 0;
-const shot = async n => { shots++; say('SHOT', n); for (let i = 0; i < 300; i++) { await wait(500); try { const r = await fetch(`ok-${round}-${shots}.txt?${Date.now()}`); if ((await r.text()).trim() === 'ok') return; } catch (e) {} } say('SHOTLATE', n); };
+/* 仮のiPhoneは絵が出るのが遅いので、絵が変わるのを待ってから撮る */
+const shot = async n => { await wait(12000); await new Promise(o => requestAnimationFrame(() => requestAnimationFrame(o))); shots++; say('SHOT', n); for (let i = 0; i < 300; i++) { await wait(500); try { const r = await fetch(`ok-${round}-${shots}.txt?${Date.now()}`); if ((await r.text()).trim() === 'ok') return; } catch (e) {} } say('SHOTLATE', n); };
 addEventListener('error', e => say('ERROR', String(e.message)));
 addEventListener('unhandledrejection', e => say('REJECT', String(e.reason && e.reason.message || e.reason)));
 /* 前に開いたときの数。閉じて開き直しても残っていれば、記録も残る */

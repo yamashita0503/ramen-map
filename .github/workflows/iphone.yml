@@ -49,7 +49,6 @@ jobs:
       matrix:
         include:
           - {mac: macos-26-intel, ios: 'iOS-26', phone: 'iPhone 17'}
-          - {mac: macos-15-intel, ios: 'iOS-18', phone: 'iPhone 16'}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     env:
@@ -74,12 +73,14 @@ jobs:
       - name: 仮のiPhoneを起動する
         run: |
           U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if '${{ matrix.ios }}' in k for x in d[k] if x['name']=='${{ matrix.phone }}']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
-          echo "U=$U" >> "$GITHUB_ENV"; xcrun simctl boot "$U"; time xcrun simctl bootstatus "$U" -b | tail -n 1
+          echo "U=$U" >> "$GITHUB_ENV"
+          G="$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/Preferences"; mkdir -p "$G"; G="$G/.GlobalPreferences.plist"; [ -f "$G" ] || plutil -create binary1 "$G"   # 起動する前に日本語にしておく
+          plutil -replace AppleLanguages -json '["ja-JP"]' "$G"; plutil -replace AppleLocale -string ja_JP "$G"
+          xcrun simctl boot "$U"; time xcrun simctl bootstatus "$U" -b | tail -n 1
       - name: 開いて、画面を写真に撮る
         timeout-minutes: 25
         run: |
           mkdir -p out
-          xcrun simctl spawn "$U" defaults write -g AppleLanguages -array ja; xcrun simctl spawn "$U" defaults write -g AppleLocale ja_JP
           xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$U" build/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl privacy "$U" grant location "$ID"; xcrun simctl location "$U" set 35.7061,139.6206

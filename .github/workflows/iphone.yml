@@ -9,9 +9,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: iphone-${{ github.ref }}
-  cancel-in-progress: true
 defaults:
   run:
     shell: bash
@@ -43,12 +40,14 @@ jobs:
             app/package-lock.json
             app/ios/App/CapApp-SPM/Package.swift
   run:
-    name: 仮のiPhoneで動かす（${{ matrix.mac }}）
+    name: 仮のiPhoneで動かす（${{ matrix.ios }}・${{ matrix.mac }}）
     # Apple製チップの macos-26 は速いが、混んで割り当てられないことがある。Intel版は遅いが空いている。どちらかが通ればよい
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, macos-26-intel]
+        include:
+          - {mac: macos-26, ios: 'iOS-26', phone: 'iPhone 17'}
+          - {mac: macos-15-intel, ios: 'iOS-18', phone: 'iPhone 16'}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     env:
@@ -56,6 +55,10 @@ jobs:
       ID: io.github.yamashita0503.menreki
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: {node-version: 24}
+      - name: 新しいXcodeを選ぶ
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)" && xcodebuild -version
       - name: 部品をそろえる
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-fund --no-audit; else npm install --ignore-scripts --no-fund --no-audit; fi
@@ -68,7 +71,7 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee sim.log | grep -E "error:|BUILD" | tail -n 30
       - name: 仮のiPhoneを起動する
         run: |
-          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if '${{ matrix.ios }}' in k for x in d[k] if x['name']=='${{ matrix.phone }}']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
           echo "U=$U" >> "$GITHUB_ENV"; xcrun simctl boot "$U"; time xcrun simctl bootstatus "$U" -b | tail -n 1
       - name: 開いて、画面を写真に撮る
         timeout-minutes: 12

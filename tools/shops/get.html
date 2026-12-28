@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><script type="module">
+const q = new URLSearchParams(location.search), L = q.get('l').split(',').map(Number), W = 17;
+const post = (n, o) => fetch('/' + n, {method: 'POST', body: JSON.stringify(o, (k, v) => typeof v === 'bigint' ? Number(v) : v)});
+try {
+ const {parquetMetadataAsync, asyncBufferFromUrl, parquetReadObjects} = await import('https://cdn.jsdelivr.net/npm/hyparquet@1/+esm'), {compressors} = await import('https://cdn.jsdelivr.net/npm/hyparquet-compressors@1/+esm');
+ const url = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=places/type=place/part-00015-5869a337-1c30-5f8b-b560-94c22616ff97-c000.zstd.parquet';
+ const file = await asyncBufferFromUrl({url}), metadata = await parquetMetadataAsync(file, {initialFetchSize: 2 << 20}), st = [0]; for (const g of metadata.row_groups) st.push(st.at(-1) + Number(g.num_rows));
+ for (const A of L) { const Z = Math.min(A + W, 512), tag = A;
+ const J = []; for (let g = A; g < Z; g++) { const c = metadata.row_groups[g].columns, s = n => c.find(x => x.meta_data.path_in_schema.join('.') === n).meta_data.statistics; if (s('bbox.xmax').max_value >= 122.9 && s('bbox.ymin').min_value <= 45.6 && s('bbox.ymax').max_value >= 24 && s('bbox.xmin').min_value <= 146) J.push(g); }
+ const out = [], bad = [], cat = {}; let total = 0, ex = null;
+ const work = async () => { while (J.length) { const g = J.shift(); for (let t = 0; t < 3; t++) try {
+   const R = await parquetReadObjects({file, metadata, compressors, rowStart: st[g], rowEnd: st[g + 1], columns: ['id', 'names', 'taxonomy', 'basic_category', 'confidence', 'bbox', 'operating_status', 'sources', 'addresses']});
+   ex ||= R[0]; for (const r of R) { const y = r.bbox.ymin, x = r.bbox.xmin, a = r.addresses && r.addresses[0]; if (x < 122.9 || x > 146 || y < 24 || y > 45.6 || (a && a.country && a.country !== 'JP')) continue; total++;
+    const n = r.names && r.names.primary || '', h = (r.taxonomy && r.taxonomy.hierarchy || []).join('/'), al = (r.taxonomy && r.taxonomy.alternates || []).join('/'), c = `${r.basic_category || ''}|${r.taxonomy && r.taxonomy.primary || ''}`;
+    const nr = /ラーメン|らーめん|らあめん|らぁめん|らぁ麺|拉麺|中華そば|つけ麺|まぜそば|油そば|麺|麵|ramen/i.test(n), ram = /ramen/i.test(h + c), jp = /japanese_restaurant|chinese_restaurant/.test(c);
+    if (ram) cat[c] = (cat[c] || 0) + 1; if (n && (nr || ram || jp)) out.push([n, +y.toFixed(5), +x.toFixed(5), c, r.id, +(r.confidence || 0).toFixed(3), r.operating_status || '', (r.sources || []).map(s => s.dataset).filter(d => d !== 'Overture').join('+'), ((r.sources || [])[0] || {}).update_time ? String(r.sources[0].update_time).slice(0, 10) : '']); }
+   break; } catch (e) { if (t === 2) bad.push([g, String(e)]); await new Promise(o => setTimeout(o, 800)); } } };
+ await Promise.all(Array.from({length: 5}, work)); await post(`q${tag}.json`, {total, n: out.length, bad, cat, ex, out}); }
+} catch (e) { await post(`qerr${L[0]}.json`, {err: String(e.stack || e)}); }
+document.documentElement.dataset.ready = '1';
+</script>

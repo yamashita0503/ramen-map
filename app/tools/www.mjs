@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const app = join(dirname(fileURLToPath(import.meta.url)), '..'), web = join(app, '..'), out = join(app, 'www');
 await rm(out, {recursive: true, force: true});
 await mkdir(join(out, 'vendor'), {recursive: true});
-for (const f of ['app.js', 'style.css', 'privacy.html', 'contact.html', 'icons']) await cp(join(web, f), join(out, f), {recursive: true});
+for (const f of ['app.js', 'style.css', 'privacy.html', 'contact.html', 'icons', 'shops']) await cp(join(web, f), join(out, f), {recursive: true});
 await cp(join(app, 'node_modules/leaflet/dist'), join(out, 'vendor/leaflet'), {recursive: true, filter: s => !/\.map$|-src/.test(s)});
 
 let h = await readFile(join(web, 'index.html'), 'utf8');

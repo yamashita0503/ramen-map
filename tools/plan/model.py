@@ -37,10 +37,15 @@ def ret(p, k):
         return 1.0
     return p['ret_floor'] + p['ret_top'] * math.exp(-(k - 1) / 4)
 
+# デプスインタビューの謝礼（個人3,000円、店舗5,000円）
+RESEARCH = {(2027, 1): 8 * 3000, (2027, 2): (6 + 5) * 3000,             # コア層8人／ライト層6人・試してもらう5人
+            (2027, 7): 2 * 5000, (2027, 8): 2 * 5000, (2027, 9): 2 * 5000,  # ラーメン店6軒
+            (2027, 10): 5 * 3000, (2027, 11): 5 * 3000}                  # 続けた人5人・やめた人5人
+
 def fixed_costs(m):
     """販管費（シナリオ共通）。戻り値: dict"""
     y, mo = ym(m)
-    c = dict(mkt=0, ppl=0, legal=0, other=0)
+    c = dict(mkt=0, ppl=0, dev=0, legal=0, research=RESEARCH.get((y, mo), 0), other=0)  # dev：開発費は0円（代表が自分で開発する前提）
     # マーケティング
     if y == 2027:
         c['mkt'] += 20000 if mo >= 4 else 0
@@ -62,12 +67,12 @@ def fixed_costs(m):
     elif y == 2029:
         c['ppl'] += 300000
     elif y == 2030:
-        c['ppl'] += 800000 + 300000   # エンジニア・CS ＋ 代表報酬
+        c['ppl'] += 400000 + 300000   # CS・見回り・デザインの委託 ＋ 代表報酬
     elif y == 2031:
-        c['ppl'] += 1500000 + 400000
+        c['ppl'] += 700000 + 400000
     # 法務・登録・一時費用
     one = {(2027, 1): 20600 + 5000,           # 商標出願（2区分）＋ドメイン
-           (2027, 3): 100000 + 15000 + 200000, # Mac・Apple Developer・規約類の専門家確認
+           (2027, 3): 15000 + 200000,          # Apple Developer・規約類の専門家確認
            (2027, 6): 100000,                  # 資金決済法などの相談
            (2027, 9): 4000,                    # Google Play 登録
            (2027, 11): 65800,                  # 商標登録料（2区分）
@@ -138,7 +143,7 @@ def yearly(rows):
     for r in rows:
         d = out.setdefault(r['y'], dict(y=r['y']))
         for k in ('new', 't', 'p', 's', 'a', 'rev', 'fee', 'infra', 'gross', 'partner', 'sga', 'op',
-                  'mkt', 'ppl', 'legal', 'other'):
+                  'mkt', 'ppl', 'dev', 'legal', 'research', 'other'):
             d[k] = d.get(k, 0) + r[k]
         d['reg'] = r['reg']; d['mau'] = r['mau']; d['prem'] = r['prem']; d['shops'] = r['shops']; d['cum'] = r['cum']
         d['mau_avg'] = d.get('mau_avg', 0) + r['mau'] / 12

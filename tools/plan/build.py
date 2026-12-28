@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import html, math, sys
-from model import run, yearly, summary, BASE, CONS, OPT, ret, ym
+from model import run, yearly, summary, BASE, CONS, OPT, RESEARCH, ret, ym
 
 OUT = sys.argv[1]
 SC = [('base', BASE), ('cons', CONS), ('opt', OPT)]
@@ -142,14 +142,19 @@ def scen_chart():
 
 # ---------- 図：ガントチャート ----------
 def mi(y, m): return (y - 2026) * 12 + (m - 12)
-GROUPS = [('プロダクト', 's1'), ('基盤・サーバー', 's2'), ('iPhoneアプリ', 's3'), ('Android', 's4'), ('収益化', 's5'), ('マーケティング', 's6'), ('法務・管理', 's7')]
+GROUPS = [('顧客の検証', 's8'), ('プロダクト', 's1'), ('基盤・サーバー', 's2'), ('iPhoneアプリ', 's3'), ('Android', 's4'), ('収益化', 's5'), ('マーケティング', 's6'), ('法務・管理', 's7')]
 TASKS = {
+ '顧客の検証': [('インタビュー① コア層 8人', (2027, 1), (2027, 1), None),
+             ('インタビュー②③ ライト層・お試し 11人', (2027, 2), (2027, 2), None),
+             ('インタビュー④ ラーメン店 6軒', (2027, 7), (2027, 9), None),
+             ('インタビュー⑤ 続けた人・やめた人 10人', (2027, 10), (2027, 11), None),
+             ('40%アンケート（なくなると困るか）', (2027, 11), (2027, 12), None)],
  'プロダクト': [('ウェブ版MVP 公開・改善', (2026, 12), (2027, 3), None),
               ('友人テスト（5〜10人・2週間）', (2026, 12), (2027, 1), None),
               ('ランキング（年間部門・通算部門）', (2027, 6), (2027, 11), None),
               ('麺歴診断（写真の杯数スキャン）', (2027, 8), (2027, 10), None),
               ('好みの近い人・公開プロフィール', (2028, 2), (2028, 6), None)],
- '基盤・サーバー': [('アカウント（本登録）・同期サーバー', (2027, 1), (2027, 4), None),
+ '基盤・サーバー': [('アカウント・同期（公開ずみ）の改善', (2026, 12), (2027, 2), None),
                 ('不正チェック（AI・移動速度など）', (2027, 3), (2027, 7), None),
                 ('「確認済みのお店」の仕組み', (2027, 5), (2027, 8), None)],
  'iPhoneアプリ': [('iPhoneアプリ開発（コード流用）', (2027, 3), (2027, 6), None),
@@ -169,7 +174,7 @@ TASKS = {
               ('資金決済法の確認（チケット設計）', (2027, 4), (2027, 6), None),
               ('法人化の準備（合同会社）', (2028, 10), (2028, 12), None)],
 }
-GATES = [('G1', (2027, 1), '友人テストで「毎週記録したい」7割以上'),
+GATES = [('G1', (2027, 2), 'コア層8人中5人以上に困りごとの実例・友人テストで「毎週記録したい」7割以上'),
          ('G2', (2027, 6), '本登録1,000人・4週継続率30%以上'),
          ('G3', (2027, 10), 'チケット購入率（新規登録比）4%以上'),
          ('G4', (2027, 12), '累計1万人・週次記録者2,000人以上'),
@@ -178,7 +183,7 @@ MSN = {(2027, 7): 'iPhone版 公開', (2028, 1): '公開・発表', (2028, 4): '
 
 def gantt():
     LW, CW, RH, TOP = 270, 23, 24, 52
-    rows = []
+    rows = [('fit', 'フィットの段階（コア層）', None, None)]
     for gname, c in GROUPS:
         rows.append(('g', gname, c, None))
         for t in TASKS[gname]: rows.append(('t', t, c, None))
@@ -192,10 +197,13 @@ def gantt():
         o.append(f'<text class="ax" x="{cx(i) + CW / 2}" y="{TOP - 6}" text-anchor="middle">{m_}</text>')
         if m_ == 1:
             o.append(f'<text class="yr" x="{cx(i) + 3}" y="{TOP - 28}">{y_}年</text><line class="bl" x1="{cx(i)}" x2="{cx(i)}" y1="{TOP - 40}" y2="{H - 4}"/>')
-    tx = cx(0) + CW * 17 / 31
+    tx = cx(0) + CW * 28 / 31
     for r, (kind, item, c, _) in enumerate(rows):
         y = TOP + RH * r
-        if kind == 'g':
+        if kind == 'fit':
+            o.append(f'<text class="gh" x="24" y="{y + 16}">{esc(item)}</text>')
+            for seg in LANES[0][1]: o.append(fit_bar(seg, cx(mi(*seg[1])) + 1, cx(min(mi(*seg[2]), 24) + 1) - 1, y + 3, 18))
+        elif kind == 'g':
             o.append(f'<rect class="sw {c}" x="8" y="{y + 7}" width="10" height="10" rx="2"/><text class="gh" x="24" y="{y + 16}">{esc(item)}</text><line class="gr" x1="8" x2="{W - 8}" y1="{y + RH - 1}" y2="{y + RH - 1}"/>')
         elif kind == 't':
             name, s, e, ms = item
@@ -212,7 +220,7 @@ def gantt():
             for gname, gm, cond in GATES:
                 gx = cx(mi(*gm)) + CW / 2
                 o.append(f'<path class="gate mk" tabindex="0" d="M{gx},{y + 2}l10,10l-10,10l-10,-10z" data-tip="{esc(f"{gname}（{gm[0]}年{gm[1]}月）：{cond}")}"/><text class="gtx" x="{gx}" y="{y + 16}" text-anchor="middle">{gname[1]}</text>')
-    o.append(f'<line class="today" x1="{tx:.1f}" x2="{tx:.1f}" y1="{TOP - 40}" y2="{H - 20}"/><text class="tdl" x="{tx:.1f}" y="{H - 6}" text-anchor="middle">今日（12/17）</text>')
+    o.append(f'<line class="today" x1="{tx:.1f}" x2="{tx:.1f}" y1="{TOP - 40}" y2="{H - 20}"/><text class="tdl" x="{cx(1) - 4}" y="{H - 6}" text-anchor="end">今日（12/28）</text>')
     o.append('</svg>')
     return ''.join(o)
 
@@ -302,7 +310,7 @@ def pl_table(k):
          row('売上原価', fn=lambda d: man_s(d['fee'] + d['infra'])), row('　決済手数料（ストア・カード）', 'fee'), row('　インフラ・AI', 'infra'),
          row('売上総利益（粗利）', 'gross', cls='em'), row('　粗利率', fn=rate('gross', 'rev')),
          row('販売費及び一般管理費', 'sga'), row('　マーケティング', 'mkt'), row('　人件費・業務委託・役員報酬', 'ppl'), row('　パートナー報酬（売上の10%）', 'partner'),
-         row('　法務・登録・設立', 'legal'), row('　ツール・雑費', 'other'),
+         row('　開発費（外注・機材）', 'dev'), row('　調査（インタビュー謝礼）', 'research'), row('　法務・登録・設立', 'legal'), row('　ツール・雑費', 'other'),
          row('営業利益', 'op', cls='em'), row('　営業利益率', fn=rate('op', 'rev')), row('累積損益', 'cum'),
          '</tbody></table></div>']
     return ''.join(o)
@@ -407,13 +415,15 @@ def bm_diagram():
     o.append('</svg>')
     return ''.join(o)
 
-TOC = [('sum', 'エグゼクティブサマリー'), ('biz', '事業概要'), ('mkt', '市場分析'), ('cmp', '競合分析'), ('bm', 'ビジネスモデル'),
+TOC = [('sum', 'エグゼクティブサマリー'), ('biz', '事業概要'), ('mkt', '市場分析'), ('cmp', '競合分析'),
+       ('fit', 'フィットジャーニー'), ('di', 'デプスインタビュー'), ('bm', 'ビジネスモデル'),
        ('gtm', '成長戦略（GTM）'), ('road', 'ロードマップ（ガントチャート）'), ('kpi', 'KPI設計'), ('rev', '売上予測'), ('pl', '費用・損益計画（PL）'),
        ('ue', 'ユニットエコノミクス'), ('sens', '感応度分析'), ('risk', 'リスクと対策'), ('org', '体制と資金計画'), ('next', '直近90日のアクション'), ('gloss', '用語集')]
-def h2(i):
-    sid, t = TOC[i]
+def h2(sid):
+    i = next(n for n, (k, _) in enumerate(TOC) if k == sid); t = TOC[i][1]
     return f'<h2 id="{sid}"><span class="no">{i + 1:02d}</span>{t}</h2>'
 
+init27 = sum(r['legal'] + r['mkt'] + r['research'] + r['other'] + r['infra'] for r in R['base'] if r['y'] == 2027)
 P = []
 P.append(f'''<!DOCTYPE html>
 <html lang="ja">
@@ -422,18 +432,18 @@ P.append(f'''<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>麺歴 事業計画書（2026年12月版）</title>
-<meta name="description" content="実食認証つきラーメン記録アプリ「麺歴」の5か年事業計画。市場分析、ロードマップ、売上予測、損益計画、リスクと対策。">
+<meta name="description" content="実食認証つきラーメン記録アプリ「麺歴」の5か年事業計画。市場分析、フィットジャーニー、デプスインタビュー、ロードマップ、売上予測、損益計画、リスクと対策。">
 <meta property="og:title" content="麺歴 事業計画書（2026年12月版）">
 <meta property="og:description" content="一杯ずつ、麺歴を刻め。実食認証つきラーメン記録アプリの5か年事業計画。">
 <meta property="og:image" content="https://yamashita0503.github.io/ramen-map/icons/og.png?v=3">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&text=%E9%BA%BA%E6%AD%B4&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="plan.css?v=2">
+<link rel="stylesheet" href="plan.css?v=3">
 </head>
 <body>
 <header class="cover"><div class="wrap">
-<p class="kick">事業計画書　2026年12月17日　第1版</p>
+<p class="kick">事業計画書　2026年12月28日　第2版</p>
 <h1><span class="logo">麺歴</span><span class="yomi">めんれき</span></h1>
 <p class="tag">一杯ずつ、麺歴を刻め。</p>
 <p class="lead">実食認証つきラーメン記録・発見アプリ　5か年事業計画（2027年1月〜2031年12月）</p>
@@ -442,8 +452,8 @@ P.append(f'''<!DOCTYPE html>
 <nav class="toc" aria-label="目次"><p>目次</p><ol>{''.join(f'<li><a href="#{s}">{t}</a></li>' for s, t in TOC)}</ol></nav>
 ''')
 
-# 01 サマリー
-P.append(f'''<section>{h2(0)}
+# サマリー
+P.append(f'''<section>{h2('sum')}
 <p class="conclusion"><b>結論：</b>小さく始めて早く黒字化し、まねされにくい「実食データ」を積み上げる計画です。広告費に頼らず、シェア画像と「麺歴アワード」による口コミで伸ばします。</p>
 <div class="tiles t5">
 {tile('5年目（2031年）の売上高', big(b[2031]['rev']), f'保守 {big(c_[2031]["rev"])}／強気 {big(o_[2031]["rev"])}')}
@@ -452,18 +462,20 @@ P.append(f'''<section>{h2(0)}
 {tile('最大累積赤字', f'▲{abs(S["base"]["min_cum"]) / 1e4:,.0f}万円', f'{ymj(S["base"]["min_cum_at"])}。保守でも ▲{abs(S["cons"]["min_cum"]) / 1e4:,.0f}万円')}
 {tile('2031年末の累計登録', ppl(b[2031]['reg']), f'{g("MAU", "mau")} {ppl(b[2031]["mau"])}')}
 </div>
-<p class="note">金額は税抜・円。特に断りがない数字は「標準シナリオ」です。代表の人件費は2029年まで0円（自己資金・兼業で運営）とし、2030年から役員報酬を計上しています。</p>
+<p class="note">金額は税抜・円。特に断りがない数字は「標準シナリオ」です。<b>開発費は、代表が自分で開発する前提で全期間0円</b>としています。代表の人件費も2029年まで0円（自己資金・兼業で運営）とし、2030年から役員報酬を計上しています。</p>
+<p class="note">第2版で変えたこと：フィットジャーニーとデプスインタビューの章を追加、開発費を0円に変更（インタビューの謝礼を追加）、関門G1を2027年1月から2月に変更。</p>
 <ul class="pts">
 <li><b>事業：</b>撮るだけで記録が残り、撮った位置と時刻が店と一致した一杯にだけ「{g('実食認証', 'verify')}」が付くラーメン記録・発見アプリ。自己申告の口コミが中心の市場で、確かめられる一次データそのものが{g('参入障壁（モート）', 'moat')}になります。</li>
 <li><b>市場機会：</b>ラーメン店市場は2025年度見込みで8,855億円と過去最高。2027年度にも1兆円台に届く見通しです<sup><a href="#src1">1</a></sup>。価格上昇（「千円の壁」）で「一杯を外したくない」需要が強まっています。</li>
 <li><b>収益モデル：</b>{g('フリーミアム', 'freemium')}。①過去写真チケット ②麺歴プレミアム ③店舗向けプラン ④タイアップ・紹介料の4本柱。<b>ランキングの順位はお金で売りません。</b></li>
 <li><b>数値計画：</b>売上高は {YEARS[0]}年 {man(b[2027]['rev'])}万円 → 2029年 {man(b[2029]['rev'])}万円 → 2031年 {man(b[2031]['rev'])}万円。{first_op_year}年に通年で営業黒字になり、累積黒字化は{ymj(S['base']['cum_pos'])}です。</li>
 <li><b>進め方：</b>5つの関門（{g('ステージゲート', 'gate')}）を置き、{g('KPI', 'kpi')}に届かなければ次の投資をしません。小さく試して直す{g('リーンスタートアップ', 'lean')}の進め方です。</li>
+<li><b>次の一手：</b>{g('フィットジャーニー', 'fit')}の最初の段階です。2027年1〜2月に{g('デプスインタビュー', 'depth')}で14人に話を聞き、困りごとが本当にあるかを確かめます。</li>
 </ul>
 </section>''')
 
-# 02 事業概要
-P.append(f'''<section>{h2(1)}
+# 事業概要
+P.append(f'''<section>{h2('biz')}
 <div class="mvv">
 <div><p class="l">ミッション</p><p>「本当に食べた一杯」を、一生の記録と、次の一杯の道しるべにする。</p></div>
 <div><p class="l">ビジョン</p><p>日本でいちばん信頼される、ラーメンの実食データベースになる。</p></div>
@@ -481,16 +493,17 @@ P.append(f'''<section>{h2(1)}
 <tr><th>店舗</th><td>個人経営の人気店・新店</td><td>口コミサイトの評価に不満。本当の常連を知りたい</td><td>実食認証つきの評価・分析、アワードの掲示物</td></tr>
 </tbody></table></div>
 <h3>現状（2026年12月）</h3>
-<p>{g('MVP', 'mvp')}（ウェブ版）を<a href="./">公開中</a>です。運営費はほぼ0円です（GitHub Pages、地理院タイル、{g('OpenStreetMap', 'osm')}）。</p>
+<p>{g('MVP', 'mvp')}（ウェブ版）を<a href="./">公開中</a>です。運営費はほぼ0円です（GitHub Pages、サーバーの無料枠、地理院タイル、{g('OpenStreetMap', 'osm')}）。一方で、<b>利用者による検証はこれから</b>です（<a href="#fit">フィットジャーニー</a>）。</p>
 <ul class="chk">
 <li>「一杯を撮る」で、近くの店を自動で候補表示</li><li>実食認証（撮影時の位置・時刻と店の位置を照合）</li>
 <li>自分で項目と重みを決める採点と、ランキング画像</li><li>市区町村を塗る制覇マップ（画像でシェア）</li>
+<li>Googleログインと、記録のサーバー保存・同期</li><li>プロフィール（あだ名・どんぶり・称号）</li>
 <li>行きたい店リスト、バックアップの書き出し</li><li>アプリ名「麺歴」・キャッチコピー決定、商標の事前調査済み</li>
 </ul>
 </section>''')
 
-# 03 市場
-P.append(f'''<section>{h2(2)}
+# 市場
+P.append(f'''<section>{h2('mkt')}
 <div class="tiles">
 {tile('ラーメン店の市場規模', '8,855億円', '2025年度見込み・過去最高。前年度7,900億円から約12%増<sup><a href="#src1">1</a></sup>')}
 {tile('月1回以上ラーメンを食べる人', '約5割', '49.6%<sup><a href="#src2">2</a></sup>')}
@@ -510,8 +523,8 @@ P.append(f'''<section>{h2(2)}
 </tbody></table></div>
 </section>''')
 
-# 04 競合
-P.append(f'''<section>{h2(3)}
+# 競合
+P.append(f'''<section>{h2('cmp')}
 <div class="tw"><table class="tb"><thead><tr><th>サービス</th><th>主な用途</th><th>記録の手間</th><th>実食の証明</th><th>規模の目安</th></tr></thead><tbody>
 <tr class="em"><th>麺歴</th><td>記録＋発見</td><td>撮るだけ（店は自動候補）</td><td>あり（位置×時刻）</td><td>MVP公開中</td></tr>
 <tr><th>毎日がラーメン</th><td>記録＋店探し</td><td>手入力</td><td>なし</td><td>App Store評価 約1.2万件・★4.6<sup><a href="#src6">6</a></sup></td></tr>
@@ -527,18 +540,156 @@ P.append(f'''<section>{h2(3)}
 <h3>{g('SWOT分析', 'swot')}</h3>
 <div class="swot">
 <div class="sw-s"><p class="l">強み（S）</p><ul><li>実食認証という独自の信頼性</li><li>入力の手間がほぼゼロ</li><li>自分だけの採点・制覇マップ</li><li>無料の地図・店データで固定費が低い</li></ul></div>
-<div class="sw-w"><p class="l">弱み（W）</p><ul><li>個人開発で体制が薄い</li><li>店のデータがOpenStreetMap頼み</li><li>iPhoneのウェブ版では過去写真を認証できない</li><li>認知がゼロ</li></ul></div>
+<div class="sw-w"><p class="l">弱み（W）</p><ul><li>個人開発で体制が薄い</li><li>店のデータがOpenStreetMap頼み</li><li>iPhoneのウェブ版では過去写真を認証できない</li><li>認知がゼロ</li><li>顧客への検証がまだない（インタビューはこれから）</li></ul></div>
 <div class="sw-o"><p class="l">機会（O）</p><ul><li>市場は過去最高で1兆円目前</li><li>値上がりで「外したくない」需要</li><li>スマホ新法でアプリ手数料が低下</li><li>記録・コレクション文化</li></ul></div>
 <div class="sw-t"><p class="l">脅威（T）</p><ul><li>大手アプリによる機能のまね</li><li>位置の偽装などの不正</li><li>ステマ規制・景品表示法</li><li>アプリストアの規約変更</li></ul></div>
 </div>
 </section>''')
 
-# 05 ビジネスモデル
+# フィットジャーニー
+FIT = [('CPF', '顧客と課題', '2027年1月', 'その困りごとは、本当にあるか'),
+       ('PSF', '課題と解き方', '2027年2月', 'この解き方で、困りごとは片づくか'),
+       ('SPF', '解き方と製品', '2027年3〜6月', '製品として、使い続けられるか'),
+       ('PMF', '製品と市場', '2027年7〜12月', '市場から求められているか'),
+       ('GTMF', '市場と広げ方', '2028年〜', '採算が合う形で広げられるか')]
+FULL = {'CPF': 'Customer / Problem Fit', 'PSF': 'Problem / Solution Fit', 'SPF': 'Solution / Product Fit', 'PMF': 'Product / Market Fit', 'GTMF': 'Go-To-Market Fit'}
+LANES = [('コア層', [('CPF', (2027, 1), (2027, 1), 'インタビュー8人'), ('PSF', (2027, 2), (2027, 2), '友人テストと、試してもらう5人'), ('SPF', (2027, 3), (2027, 6), '本登録1,000人・4週後の継続率'),
+                    ('PMF', (2027, 7), (2027, 12), 'チケット購入率・週次の記録者'), ('GTMF', (2028, 1), (2029, 12), 'LTV/CAC・K係数')]),
+         ('ライト層', [('CPF', (2027, 2), (2027, 2), 'インタビュー6人'), ('PSF', (2027, 6), (2027, 11), 'ランキングを見て店を選んでもらう'), ('SPF', (2027, 12), (2028, 3), 'ランキング経由の来店が続くか'),
+                     ('PMF', (2028, 4), (2028, 12), '40%アンケート・継続率'), ('GTMF', (2029, 1), (2029, 12), 'シェア画像・アワード経由の登録')]),
+         ('店舗', [('CPF', (2027, 7), (2027, 9), 'インタビュー6軒'), ('PSF', (2028, 1), (2028, 6), 'β版30店（無料）'), ('SPF', (2028, 7), (2028, 12), '正式開始・解約率'),
+                  ('PMF', (2029, 1), (2029, 12), '有料150店')])]
+def fit_bar(seg, x1, x2, y, h, who=''):
+    k, s, e, how = seg
+    n = [f[0] for f in FIT].index(k) + 1
+    span = f'{s[0]}年{s[1]}月〜{e[0]}年{e[1]}月' if s != e else f'{s[0]}年{s[1]}月'
+    return (f'<rect class="fp{n} mk" tabindex="0" x="{x1}" y="{y}" width="{x2 - x1}" height="{h}" rx="3" data-tip="{esc(f"{who}{k}｜{span}｜{how}")}"/>'
+            f'<text class="fpt{" w" if n >= 3 else ""}" x="{(x1 + x2) / 2}" y="{y + h / 2 + 3.5}" text-anchor="middle">{k}</text>')
+def fit_lanes():
+    L, CW, N, TOP, RH = 78, 22, 36, 44, 40
+    W, H = L + CW * N + 6, TOP + RH * 3 + 8
+    cx = lambda i: L + CW * i
+    at = lambda t: (t[0] - 2027) * 12 + t[1] - 1
+    o = [f'<svg viewBox="0 0 {W} {H}" class="gt" width="{W}" role="img" aria-label="顧客ごとのフィットの順番（2027年から2029年）">']
+    for i in range(N):
+        if i % 12 == 0:
+            o.append(f'<text class="yr" x="{cx(i) + 3}" y="16">{2027 + i // 12}年</text><line class="bl" x1="{cx(i)}" x2="{cx(i)}" y1="4" y2="{H - 4}"/>')
+        if i % 3 == 0: o.append(f'<text class="ax" x="{cx(i) + CW / 2}" y="35" text-anchor="middle">{i % 12 + 1}月</text>')
+    for r, (who, segs) in enumerate(LANES):
+        y = TOP + RH * r
+        o.append(f'<text class="gh" x="8" y="{y + 24}">{who}</text><line class="gr" x1="8" x2="{W - 4}" y1="{y + RH - 1}" y2="{y + RH - 1}"/>')
+        for seg in segs: o.append(fit_bar(seg, cx(at(seg[1])) + 1, cx(at(seg[2]) + 1) - 1, y + 8, 22, who + '｜'))
+    o.append('</svg>')
+    return ''.join(o)
+OK_, NOW_, YET_ = '<span class="st ok">✓ 公開ずみ</span>', '<span class="st now">▶ 次にやる</span>', '<span class="st yet">○ これから</span>'
+P.append(f'''<section>{h2('fit')}
+<p class="conclusion"><b>結論：</b>麺歴の今の位置は、いちばん手前の「CPF（困りごとの確認）」です。アプリは先にできていますが、<b>困りごとが本当にあるかは、まだ確かめていません</b>。次の一手は機能の追加ではなく、顧客の話を聞くことです。</p>
+<p>{g('フィットジャーニー', 'fit')}は、事業が市場に受け入れられるまでの道のりを段階に分け、1つずつ確かめて進む考え方です<sup><a href="#src8">8</a></sup>。この計画では、よく使われる4段階に「広げ方」を足した5段階で管理します。</p>
+<div class="phases">{''.join(f'<div class="ph p{i + 1}"><p class="pt">{i + 1}　{k}</p><p class="pd">{n}</p><p class="px">{q}</p><p class="pk">{d}</p></div>' for i, (k, n, d, q) in enumerate(FIT))}</div>
+<p class="note">時期はコア層（ラーメンフリーク）のものです。{g('CPF', 'cpf')}・{g('PSF', 'psf')}・{g('SPF', 'spf')}・{g('PMF', 'pmf')}・{g('GTMF', 'gtmf')}の意味は用語集にあります。段階の分け方や呼び方は、本や会社によって少しずつ違います。</p>
+<h3>現在地：「作る」が「確かめる」より先に進んでいる</h3>
+<div class="tw"><table class="tb"><thead><tr><th></th>{''.join(f'<th>{k}</th>' for k, *_ in FIT)}</tr></thead><tbody>
+<tr><th>作ること</th><td><span class="st ok">✓ 用意ずみ</span><br>聞くことの一覧（<a href="#di">次の章</a>）</td><td>{OK_}<br>ウェブ版（撮るだけ記録・実食認証）</td><td>{OK_}<br>ログイン・同期・プロフィール・称号</td><td>{YET_}<br>iPhoneアプリ、チケット、ランキング</td><td>{YET_}<br>アワード、店舗向けプラン</td></tr>
+<tr><th>確かめること</th><td>{NOW_}<br>コア層8人に話を聞く</td><td>{YET_}<br>友人テストと、試してもらう5人</td><td>{YET_}<br>4週後も続ける人の割合</td><td>{YET_}<br>お金を払う人、なくなると困る人の割合</td><td>{YET_}<br>1人を集める費用と、広がる速さ</td></tr>
+</tbody></table></div>
+<p class="callout"><b>なぜ順番が大事か：</b>困りごとがないまま作り込むと、良い機能を足しても使われません。開発費は0円でも、かけた時間は戻りません。先に確かめれば、直す量がいちばん少なくて済みます。</p>
+<h3>段階ごとの合格ライン</h3>
+<div class="tw"><table class="tb"><thead><tr><th>段階</th><th>麺歴の{g('仮説', 'hypo')}</th><th>確かめ方</th><th>合格ライン</th><th>届かないとき</th></tr></thead><tbody>
+<tr><th>1　CPF<br><small>関門G1</small></th><td>ラーメン好きは食べた記録を残したいのに、手間で続いていない</td><td>{g('デプスインタビュー', 'depth')}（コア層8人）</td><td>8人中5人以上が、最近の実例と今の工夫を話せる</td><td>困りごとか、狙う相手を選び直す（{g('ピボット', 'pivot')}）</td></tr>
+<tr><th>2　PSF<br><small>関門G1</small></th><td>「撮るだけ」と「実食認証」で、その困りごとが片づく</td><td>友人テスト（2週間）と、試してもらうインタビュー（5人）</td><td>「毎週記録したい」が7割以上。5人中4人以上が説明なしで一杯を保存できる</td><td>撮影から保存までの流れを直して、もう一度試す</td></tr>
+<tr><th>3　SPF<br><small>関門G2</small></th><td>食べるたびに開く、習慣になる製品になっている</td><td>本登録した人の{g('コホート', 'cohort')}を毎週追う</td><td>本登録1,000人、4週後の継続率30%以上</td><td>iPhone版を延期し、続ける理由（通知・称号）を足す</td></tr>
+<tr><th>4　PMF<br><small>関門G3・G4</small></th><td>お金を払ってでも使いたい人がいて、口コミで増える</td><td>{g('40%アンケート', 'ellis')}（回答30人以上）、チケットの購入率、続けた人・やめた人へのインタビュー</td><td>「なくなったらとても残念」が40%以上<sup><a href="#src9">9</a></sup>。購入率4%以上。週次の記録者2,000人以上</td><td>「とても残念」と答えた人だけに絞って、作り直す</td></tr>
+<tr><th>5　GTMF<br><small>関門G5</small></th><td>広告に頼らず、口コミとアワードで採算が合う</td><td>集める費用、広がり方、店舗β版の結果</td><td>{g('LTV/CAC', 'ltvcac')} 3倍以上、{g('K係数', 'viral')} 0.3以上。店舗は有料で続けたい店が5割以上</td><td>広げるのを止めて、PMFの確認に戻る</td></tr>
+</tbody></table></div>
+<p class="note">合格するまで次の段階に大きな時間とお金をかけません。届かなければ1つ前に戻ります。</p>
+<h3>顧客ごとの進む順番</h3>
+<p>フィットは顧客の種類ごとに別々に確かめます。コア層で実食の記録がたまらないと、ライト層が見るランキングも、店舗が見る分析も作れないためです。</p>
+<div class="cw gtw">{fit_lanes()}</div>
+<p class="note">色が濃いほど後の段階です。棒にカーソルを合わせるか、タップすると確かめ方が出ます。店舗のGTMFは2030年からです。</p>
+</section>''')
+
+# デプスインタビュー
+ROUNDS = [('①', 'コア層', 'CPF', '2027年1月', 8, '月8杯以上食べる人', '発信パートナーのSNSで募集', 3000),
+          ('②', 'ライト層', 'CPF', '2027年2月', 6, '月1〜3杯で、この1か月に自分で店を選んだ人', '知人の紹介、SNSで募集', 3000),
+          ('③', '試してもらう人', 'PSF', '2027年2月', 5, '①のうち、困りごとが強かった人', '①の終わりにお願いする', 3000),
+          ('④', 'ラーメン店', '店舗のCPF', '2027年7〜9月', 6, '個人経営の店主（人気店3・新店3）', '記録の多い店に声をかける', 5000),
+          ('⑤', '続けた人・やめた人', 'PMF', '2027年10〜11月', 10, '4週以上続けた人5・2週以内にやめた人5', 'アプリの中で募集', 3000)]
+R_N, R_YEN = sum(r[4] for r in ROUNDS), sum(r[4] * r[7] for r in ROUNDS)
+assert R_YEN == sum(RESEARCH.values()), (R_YEN, sum(RESEARCH.values()))
+HYPO = [('H1', '①', 'コア層は記録を残したいのに、手間で続いていない', '最近の実例と、今の工夫か、あきらめた経験を話す', '「写真フォルダで足りている」', 8, 5, ''),
+        ('H2', '①', 'コア層は「本当に食べた」という証明に価値を感じる', '数や実績を見せた、疑われた、疑った実例がある', '「証明が必要だったことはない」', 8, 4, ''),
+        ('H3', '②', 'ライト層は店選びで失敗し、口コミを信じ切れていない', '値段や店の名前つきで、失敗した一杯を話す', '「点数どおりで困っていない」', 6, 4, ''),
+        ('H4', '③', '説明がなくても使えて、また使いたくなる', '自分だけで一杯を保存し、次に使う場面を言える', '途中で止まる。使う場面が出てこない', 5, 4, ''),
+        ('H5', '④', '店は口コミの評価に困り、実食の評価を知りたい', '対策に時間かお金を使った実例がある', '「口コミは見ない」「常連は顔で分かる」', 6, 4, '軒'),
+        ('H6', '⑤', '続けた人には、共通する理由がある', '続けた5人のうち4人が、同じ理由を挙げる', '理由がばらばらで、1つにまとまらない', 5, 4, '')]
+def dots(n, need, unit):
+    u = unit or '人'
+    return (f'<span class="dots" role="img" aria-label="{n}{u}のうち{need}{u}で合格。いまは0{u}">' + ''.join(f'<i{" class=need" if i < need else ""}></i>' for i in range(n)) + f'</span><br><small>{n}{u}中{need}{u}で合格</small>')
+FLOW = [(0, 5, 'あいさつ・同意', '目的を伝え、録音の許可をもらう。「正解はありません」と先に言う'),
+        (5, 10, 'ふだんの食べ方', '月に何杯、だれと、どんなとき。話しやすいことから'),
+        (15, 20, '直近の一杯を再現する', '店を選ぶところから食べ終わったあとまで、順番に。いちばん大事な時間'),
+        (35, 15, '困りごとと、今の工夫', 'どこで手が止まったか。代わりに何をしているか。実物も見せてもらう'),
+        (50, 7, 'アプリを見せる', '最後に少しだけ。説明せずに触ってもらい、手が止まる所を見る'),
+        (57, 3, 'まとめ', '言い残したことを聞き、次に話を聞けそうな人を紹介してもらう')]
+QS = [('コア層に聞くこと', ['最後に食べた一杯を、店に行く前から順番に教えてください', 'そのとき撮った写真は、そのあとどうなりましたか', '食べた店や杯数を、今どうやって覚えていますか。見せてもらえますか', '記録をやめたことはありますか。きっかけは何でしたか', '食べた数や店を、最近だれかに見せたのはいつですか。相手の反応は']),
+      ('ライト層に聞くこと', ['最近行った店は、どうやって決めましたか', '決めるまでに見たものを、スマホでもう一度やってもらえますか', '「失敗した」と思った一杯は、いつ、いくらでしたか', '口コミの点数と自分の感想が違ったのは、どんなときですか', '最後の決め手は、友達の話と口コミのどちらでしたか']),
+      ('ラーメン店に聞くこと', ['新しいお客さんは、何を見て来ていますか。どうやって分かりましたか', '常連さんを、どうやって見分けていますか', '口コミで最近困ったことは何ですか。そのとき何をしましたか', 'この1年で、集客にお金を払ったものは何ですか。続けていますか', '新しい道具を入れるとき、だれが何を見て決めますか'])]
+P.append(f'''<section>{h2('di')}
+<p class="conclusion"><b>結論：</b>1対1で深く話を聞く{g('デプスインタビュー', 'depth')}を、2027年に5回に分けて、のべ{R_N}人に行います。最初は1〜2月にコア層8人とライト層6人。ここで困りごとの実例が出なければ、作り込みを止めて考え直します。</p>
+<div class="tiles">
+{tile('話を聞く人数（のべ）', f'{R_N}人', '個人29人・ラーメン店6軒')}
+{tile('1回の長さ', '60分', '1対1。ビデオ通話か、店の近くで')}
+{tile('謝礼の合計（仮）', f'約{R_YEN / 1e4:.0f}万円', '個人3,000円・店舗5,000円')}
+{tile('最初の判定', '2027年2月末', f'関門G1（CPF・PSF）')}
+</div>
+<p>利用者の数字（{g('定量調査', 'teiryo')}）は「何人がやめたか」を教えてくれますが、「なぜやめたか」は教えてくれません。その理由を聞くのがインタビュー（{g('定性調査', 'teiryo')}）です。利用者がまだ少ない今は、数字よりも先に効きます。</p>
+<h3>だれに、いつ聞くか</h3>
+<div class="tw"><table class="tb"><thead><tr><th>回</th><th>相手</th><th>時期</th><th class="r">人数</th><th>選ぶ条件（{g('スクリーニング', 'screen')}）</th><th>集め方</th><th>確かめる段階</th></tr></thead><tbody>
+{''.join(f'<tr><th>{n}</th><td><b>{who}</b></td><td>{when}</td><td class="r">{k}{"軒" if yen == 5000 else "人"}</td><td>{cond}</td><td>{how}</td><td>{fit}</td></tr>' for n, who, fit, when, k, cond, how, yen in ROUNDS)}
+</tbody></table></div>
+<ul class="pts">
+<li><b>人数の根拠：</b>似た条件の人に聞くと、大枠は6人ほどで見え始め、12人ほどで新しい話が出にくくなるという研究があります<sup><a href="#src10">10</a></sup>。まず6〜8人ずつ聞き、最後の2人でも新しい話が出るなら人数を足します。</li>
+<li><b>友人は3人まで：</b>①②の14人のうち、友人・知人は3人までにします。作った本人を前にすると、答えが甘くなりやすいためです。</li>
+<li><b>費用：</b>調査会社に任せると1人あたり10万〜20万円が目安です<sup><a href="#src11">11</a></sup>。自分で行い、謝礼だけにします。この額は調査会社の謝礼の目安（1万〜5万円）より低いので、集まらなければ上げます。</li>
+</ul>
+<h3>確かめる仮説と判定ボード</h3>
+<div class="lg"><span><span class="dots"><i class="need"></i></span>合格に必要な人数</span><span><span class="dots"><i></i></span>残りの人数</span><span>いまはすべて未実施です</span></div>
+<div class="tw"><table class="tb"><thead><tr><th></th><th>仮説</th><th>「当たり」と数える答え</th><th>「外れ」のサイン</th><th>判定（いまは0人）</th></tr></thead><tbody>
+{''.join(f'<tr><th>{h}<br><small>{rd}で聞く</small></th><td>{t}</td><td>{yes}</td><td>{no}</td><td class="nw">{dots(n, k, u)}</td></tr>' for h, rd, t, yes, no, n, k, u in HYPO)}
+</tbody></table></div>
+<p class="note">人数が少ないので、合格ラインは統計ではなく「進むか、直すか」を決めるための目安です。「お金を払うか」はここでは決めず、実際の購入率（関門G3）で確かめます。口約束は当てにならないためです。</p>
+<h3>60分の進め方</h3>
+<div class="funnel">{''.join(f'<div class="fr flow"><span class="fl"><b>{n}</b></span><span class="fb"><i class="{"f3" if m == 20 else "f1"}" style="margin-left:{s / 60 * 100:.1f}%;width:{m / 60 * 100:.1f}%"></i></span><span class="fnv">{m}分<small>{s}〜{s + m}分</small></span><span class="fd">{d}</span></div>' for s, m, n, d in FLOW)}</div>
+<p>大まかな流れだけを決めて、答えに合わせて深く聞く{g('半構造化インタビュー', 'semi')}です。1つの答えに「そのとき、どうしましたか」を3回重ねます。</p>
+<h3>質問の一覧（{g('インタビューガイド', 'iguide')}）</h3>
+<div class="cards3">{''.join(f'<div class="card"><p class="l">{t}</p><ol>' + ''.join(f'<li>{q}</li>' for q in qs) + '</ol></div>' for t, qs in QS)}</div>
+<h3>聞き方の約束</h3>
+<div class="swot">
+<div class="sw-s"><p class="l">○ こう聞く（起きたことを聞く）</p><ul><li>「最後に記録しようとしたのは、いつですか」</li><li>「そのとき、どうしましたか」</li><li>「実際の画面を見せてもらえますか」</li><li>だまって5秒待つ。続きが出てくることが多い</li></ul></div>
+<div class="sw-w"><p class="l">× こう聞かない（未来や賛成を聞く）</p><ul><li>「こんなアプリがあったら使いますか」：先の予想は外れる</li><li>「記録って面倒ですよね」：答えを誘導している（{g('確証バイアス', 'bias')}）</li><li>「月400円なら払いますか」：口約束になる</li><li>先にアプリを説明する、売り込む</li></ul></div>
+</div>
+<h3>聞いたあとの進め方</h3>
+<ol class="pts">
+<li><b>その日のうちに書き出す：</b>録音を文字にし、「1枚に1つの事実」でカードにします。本人の言葉と、こちらの解釈は分けて書きます。</li>
+<li><b>似たカードをまとめる：</b>{g('KJ法', 'kj')}で束ね、何人が同じことを言ったかを数えます。</li>
+<li><b>仮説ごとに判定する：</b>当たり・外れ・どちらでもないを付け、上の判定ボードを埋めます。外れた話ほど詳しく残します。</li>
+<li><b>気づきを1文にする：</b>「〜な人は、〜のとき、〜で困っている」の形にします（{g('インサイト', 'insight')}）。</li>
+<li><b>関門で決める：</b>続ける・直す・やめるのどれかを決め、結果はこの計画書の判定ボードに書き込みます。</li>
+</ol>
+<div class="rule"><p class="l">協力してくれる人への約束</p><ul>
+<li>録音は、目的を説明して同意をもらってから始めます。いつでも途中でやめられます。</li>
+<li>記録は「A1」のような記号で管理し、名前と連絡先は別に保管します。録音は分析のあと3か月以内に消します。</li>
+<li>話の内容を載せるときは、本人や店が分からない形にします。18歳未満の人は対象にしません。</li>
+<li>インタビューの場では、契約や購入をすすめません。</li>
+</ul></div>
+</section>''')
+
+# ビジネスモデル
 rows_bm = [('①', '過去写真チケット', 'スマホに残る昔のラーメン写真を、サーバーの検証（位置・日付・同じ写真の使い回しなど）に通ったものだけ「実食認証（過去の写真）」にする', '最初の30枚は無料（15枚案も検討中）。1枚100円／10枚900円／100枚5,000円', '2027年7月', 't'),
            ('②', '麺歴プレミアム', '詳しい統計、1年の「麺歴レポート」、写真の高画質保存、制覇マップの高画質出力と着せ替え', '月400円', '2028年4月', 'p'),
            ('③', '店舗向けプラン', '自店の評価・系統別順位の分析、実食認証ベースの常連数、店頭POP・アワードのステッカー、お知らせ掲載', '月3,000円', '2028年7月（β版は1月から無料）', 's'),
            ('④', 'タイアップ・紹介料', '麺歴アワードの協賛、お取り寄せラーメンなどの紹介料（成果報酬）', '協賛は個別。紹介料は購入額の8%前後', '2028年7月', 'a')]
-P.append(f'''<section>{h2(4)}
+P.append(f'''<section>{h2('bm')}
 <p>{g('フリーミアム', 'freemium')}です。記録・実食認証・ランキング・制覇マップは無料のまま、深く使いたい人と店舗・企業から収益を得ます。個人向けは{g('B2C', 'b2c')}、店舗向けは月額の{g('SaaS', 'saas')}です。</p>
 <div class="cw">{bm_diagram()}</div>
 <p class="note">青い実線（¥）はお金、灰色の点線は価値・データの流れです。スマホアプリ内の支払いはApple・Googleの{g('アプリ内課金', 'iap')}を使い、手数料15%を見込みます。</p>
@@ -553,13 +704,13 @@ P.append(f'''<section>{h2(4)}
 <p class="note">チケットの値段と無料の枚数はまだ決まっていません。この計画では上の値段で、初回の平均購入額を1,800円（10枚パック2つ分）としています。</p>
 </section>''')
 
-# 06 GTM
-PH = [('p1', 'Phase 1　検証', '2027年1〜6月', '友人テスト、本登録、規約', '本登録 1,000人'),
+# GTM
+PH = [('p1', 'Phase 1　検証', '2027年1〜6月', 'インタビュー、友人テスト、規約', '本登録 1,000人'),
       ('p2', 'Phase 2　立ち上げ', '2027年7〜12月', 'iPhone版、チケット、ランキング', '累計 1万人'),
       ('p3', 'Phase 3　拡大', '2028年', 'Android版、アワード、プレミアム、店舗β', '累計 5万人'),
       ('p4', 'Phase 4　多角化', '2029年', '店舗プラン本格化、協賛、法人化', '累計 15万人'),
       ('p5', 'Phase 5　スケール', '2030〜2031年', '体制強化、全国アワード', '累計 50万人')]
-P.append(f'''<section>{h2(5)}
+P.append(f'''<section>{h2('gtm')}
 <p>広告費で人を集めるのではなく、使うほど外に広がる仕組み（{g('グロースループ', 'loop')}）で伸ばします。{g('GTM', 'gtm')}は5つのフェーズで段階的に広げます。</p>
 <div class="phases">{''.join(f'<div class="ph {c}"><p class="pt">{t}</p><p class="pd">{d}</p><p class="px">{x}</p><p class="pk">目標：{k}</p></div>' for c, t, d, x, k in PH)}</div>
 <h3>2つのグロースループ</h3>
@@ -577,24 +728,24 @@ P.append(f'''<section>{h2(5)}
 <p class="callout"><b>広告に頼らない理由：</b>登録者1人あたりの{g('LTV', 'ltv')}（3年・粗利）は約{ltv:,.0f}円です。{g('LTV/CAC', 'ltvcac')}を3倍以上に保つには、1人を集める費用（{g('CAC', 'cac')}）を約{ltv / 3:,.0f}円以内に抑える必要があり、ネット広告では届きません。だから口コミとPRを主役にします（詳しくは<a href="#ue">ユニットエコノミクス</a>）。</p>
 </section>''')
 
-# 07 ロードマップ
-P.append(f'''<section>{h2(6)}
-<p>2026年12月から2028年12月までの工程です。横棒は作業の期間、ひし形は{g('マイルストーン', 'milestone')}、黒いひし形は関門（{g('ステージゲート', 'gate')}）です。棒にカーソルを合わせるか、タップすると期間が出ます。</p>
+# ロードマップ
+P.append(f'''<section>{h2('road')}
+<p>2026年12月から2028年12月までの工程です。横棒は作業の期間、ひし形は{g('マイルストーン', 'milestone')}、黒いひし形は関門（{g('ステージゲート', 'gate')}）です。いちばん上の帯は{g('フィットジャーニー', 'fit')}の段階です。棒にカーソルを合わせるか、タップすると期間が出ます。</p>
 <div class="cw gtw">{gantt()}</div>
 <details><summary>表で見る</summary>{gantt_table()}</details>
 <h3>関門（Go／No-Go の基準）</h3>
-<div class="tw"><table class="tb"><thead><tr><th>関門</th><th>時期</th><th>Goの基準</th><th>届かないとき</th></tr></thead><tbody>
-<tr><th>G1</th><td>2027年1月</td><td>友人テストで「毎週記録したい」が7割以上</td><td>撮影から保存までの流れを直して再テスト</td></tr>
-<tr><th>G2</th><td>2027年6月</td><td>本登録1,000人、4週後の{g('継続率', 'retention')}30%以上</td><td>iPhone版を延期し、通知・称号など続ける理由を足す</td></tr>
-<tr><th>G3</th><td>2027年10月</td><td>過去写真チケットの購入率（新規登録比）4%以上</td><td>無料枠・値段・見せ方を見直す（{g('ピボット', 'pivot')}も検討）</td></tr>
-<tr><th>G4</th><td>2027年12月</td><td>累計1万人、週次の記録者2,000人以上</td><td>YouTube発表を延期し、コア層の獲得に集中</td></tr>
-<tr><th>G5</th><td>2028年6月</td><td>店舗β版30店、有料で続けたい店が5割以上</td><td>店舗向けの中身を作り直し、正式開始を延期</td></tr>
+<div class="tw"><table class="tb"><thead><tr><th>関門</th><th>時期</th><th>確かめる段階</th><th>Goの基準</th><th>届かないとき</th></tr></thead><tbody>
+<tr><th>G1</th><td class="nw">2027年2月</td><td>CPF・PSF</td><td>コア層8人中5人以上に困りごとの実例がある（<a href="#di">デプスインタビュー</a>）。友人テストで「毎週記録したい」が7割以上</td><td>困りごとが出なければ狙う相手を選び直す。出たのに使われなければ、撮影から保存までの流れを直して再テスト</td></tr>
+<tr><th>G2</th><td class="nw">2027年6月</td><td>SPF</td><td>本登録1,000人、4週後の{g('継続率', 'retention')}30%以上</td><td>iPhone版を延期し、通知・称号など続ける理由を足す</td></tr>
+<tr><th>G3</th><td class="nw">2027年10月</td><td>PMF（払う価値）</td><td>過去写真チケットの購入率（新規登録比）4%以上</td><td>無料枠・値段・見せ方を見直す（{g('ピボット', 'pivot')}も検討）</td></tr>
+<tr><th>G4</th><td class="nw">2027年12月</td><td>PMF（広がり）</td><td>累計1万人、週次の記録者2,000人以上、「なくなったらとても残念」40%以上</td><td>YouTube発表を延期し、コア層の獲得に集中</td></tr>
+<tr><th>G5</th><td class="nw">2028年6月</td><td>店舗のPSF・GTMF</td><td>店舗β版30店、有料で続けたい店が5割以上</td><td>店舗向けの中身を作り直し、正式開始を延期</td></tr>
 </tbody></table></div>
 </section>''')
 
-# 08 KPI
+# KPI
 FUN = [('サイト・ストアへの訪問', 10000, '100%'), ('最初の一杯を撮る', 3500, '35%'), ('本登録', 2100, '撮った人の60%'), ('4週後も記録している', 840, '本登録の40%'), ('有料（チケット・プレミアム）', 126, '本登録の6%')]
-P.append(f'''<section>{h2(7)}
+P.append(f'''<section>{h2('kpi')}
 <div class="nsm"><p class="l">{g('ノーススターメトリック', 'nsm')}</p><p class="v">週に1杯以上、実食認証つきで記録した人の数</p><p class="d">「本当に食べた一杯」が毎週たまっていることが、利用者の満足・ランキングの信頼・店舗への価値のすべてにつながるため、これを全員が追う1つの数字にします。</p></div>
 <h3>{g('KPIツリー', 'tree')}</h3>
 <div class="tree"><div class="node root">売上高（{g('KGI', 'kgi')}）</div>
@@ -618,9 +769,9 @@ P.append(f'''<section>{h2(7)}
 <p class="note">{g('ARPU', 'arpu')}は売上高 ÷（その年の平均MAU × 12か月）です。</p>
 </section>''')
 
-# 09 売上予測
+# 売上予測
 def r12(p): return f"{ret(p, 12) * 100:.0f}%"
-P.append(f'''<section>{h2(8)}
+P.append(f'''<section>{h2('rev')}
 <p>月ごとの収支モデル（2027年1月〜2031年12月の60か月）で計算しました。前提を変えた3つの筋書きで比べる{g('シナリオ分析', 'scenario')}です。</p>
 {scn_switch()}
 {legend([(n, c) for _, n, c in STREAMS])}
@@ -645,8 +796,8 @@ P.append(f'''<section>{h2(8)}
 </tbody></table></div>
 </section>''')
 
-# 10 PL
-P.append(f'''<section>{h2(9)}
+# PL
+P.append(f'''<section>{h2('pl')}
 {scn_switch()}
 {per_scn(pl_table)}
 <p class="note">▲はマイナスです。{g('売上総利益（粗利）', 'gross')}＝売上高 − 売上原価、{g('営業利益', 'op')}＝粗利 − {g('販管費', 'sga')}。表全体は{g('PL（損益計算書）', 'pl')}の形です。</p>
@@ -655,14 +806,16 @@ P.append(f'''<section>{h2(9)}
 <p class="note">1月の段差は、麺歴アワードの協賛（2029年から）を1月に計上しているためです。線にカーソルを合わせるか、タップすると月ごとの値が出ます。</p>
 <h3>費用の考え方</h3>
 <ul class="pts">
-<li><b>2027年の費用は約90万円：</b>iPhoneアプリを作るためのMac（約10万円）、利用規約などの専門家確認（約20万円）、資金決済法などの相談（約10万円）、商標の出願と登録（2区分で約8.6万円<sup><a href="#src7">7</a></sup>）、Apple Developer（年約1.5万円）、SNSでの少額の告知。</li>
+<li><b>開発費は0円：</b>設計と開発は代表が開発支援AIを使って自分で行い、外注しません。Macなどの機材やAIの利用料も、この計画の費用には入れていません。</li>
+<li><b>2027年の費用は約{init27 / 1e4:.0f}万円：</b>利用規約などの専門家確認（約20万円）、資金決済法などの相談（約10万円）、<a href="#di">デプスインタビュー</a>の謝礼（約{R_YEN / 1e4:.0f}万円）、商標の出願と登録（2区分で約8.6万円<sup><a href="#src7">7</a></sup>）、Apple Developer（年約1.5万円。開発費ではなくストアの登録料）、SNSでの告知（約18万円）、サーバーなど。</li>
 <li><b>変動費は小さい：</b>地図は地理院タイル、店はOpenStreetMapで無料。サーバーと写真のAI判定は、MAU1人あたり月6円程度です。</li>
-<li><b>人を増やすのは数字を見てから：</b>2028年に業務委託（問い合わせ対応・投稿の見回り・デザイン）、2030年にエンジニアと役員報酬。保守シナリオでは人件費を3割、広告費を4割に抑えます。</li>
+<li><b>人を増やすのは数字を見てから：</b>2028年に業務委託（問い合わせ対応・投稿の見回り・デザイン）を始め、2030年に委託を月40万円、2031年に月70万円へ増やします。役員報酬も2030年からです。保守シナリオでは人件費を3割、広告費を4割に抑えます。</li>
+<li><b>もし開発を外注するなら：</b>エンジニアに2030年 月40万円、2031年 月80万円を払うと、2031年の営業利益は {man(b[2031]['op'])}万円から {man(b[2031]['op'] - 960e4)}万円に下がります（標準シナリオ）。それでも黒字は保てます。</li>
 </ul>
 </section>''')
 
-# 11 ユニットエコノミクス
-P.append(f'''<section>{h2(10)}
+# ユニットエコノミクス
+P.append(f'''<section>{h2('ue')}
 <p>顧客1人あたりの採算（{g('ユニットエコノミクス', 'unit')}）です。標準シナリオの2029年の数字から出しています。</p>
 <div class="tiles t3">
 {tile(g('ARPU', 'arpu') + '（MAU1人・月）', f'{arpu29:,.0f}円', '売上高 ÷ 平均MAU ÷ 12')}
@@ -679,9 +832,9 @@ P.append(f'''<section>{h2(10)}
 </ul>
 </section>''')
 
-# 12 感応度
+# 感応度
 top = TOR_RES[0]
-P.append(f'''<section>{h2(11)}
+P.append(f'''<section>{h2('sens')}
 <p>前提を1つずつ ±20% 動かしたとき、2029年の売上高がどれだけ動くかを比べました（{g('感応度分析・トルネード図', 'sensitivity')}）。</p>
 <div class="lg"><span><i class="sw dn"></i>前提を20%下げたとき</span><span><i class="sw up"></i>前提を20%上げたとき</span></div>
 <p class="note">棒の端の数字は、基準からの増減（万円）です。</p>
@@ -692,7 +845,7 @@ P.append(f'''<section>{h2(11)}
 </ul>
 </section>''')
 
-# 13 リスク
+# リスク
 RISKS = [(1, '大手アプリによる機能のまね', 3, 2, '早く出してコア層を先に固める。実食データの蓄積とアワードのブランドは後から追いつきにくい'),
          (2, '位置の偽装・写真の改ざんによる不正', 3, 2, 'サーバーでAI判定・移動速度・同じ写真の使い回しを確認。過去写真は月150枚まで、別の印にする'),
          (3, '継続率が想定を下回る', 3, 2, '関門G2で早く見つける。通知・称号・年間レポートで続ける理由を足す'),
@@ -703,7 +856,8 @@ RISKS = [(1, '大手アプリによる機能のまね', 3, 2, '早く出して�
          (8, '景品表示法・ステマ規制', 3, 1, '順位を売らない。お金に関わる部門と年間部門を分ける。賞品は称号が中心'),
          (9, 'プライバシー（記録から生活圏が分かる）', 3, 1, '公開は本人の同意制。日時をぼかし、自宅の近くを隠す設定'),
          (10, '資金決済法（チケットの未使用残高）', 2, 1, '基準日（3月末・9月末）の残高を見張る。1,000万円を超えそうなら届出と供託、または有効期限6か月以内に'),
-         (11, 'AI・サーバー費のふくらみ', 1, 2, '1人1日の上限と、月の予算を超えたら止める仕組み')]
+         (11, 'AI・サーバー費のふくらみ', 1, 2, '1人1日の上限と、月の予算を超えたら止める仕組み'),
+         (12, '開発が代表1人に集中している', 3, 2, '開発費0円の裏返し。コードと手順を残して、止まっても引き継げる形にする。G4のあとは外注費を出せる余力を作る')]
 def risk_grid():
     lv = {1: '低', 2: '中', 3: '高'}
     o = ['<div class="rg" role="table" aria-label="リスクの重大度マップ"><div class="rh"></div>']
@@ -717,7 +871,7 @@ def risk_grid():
     o.append('</div>')
     return ''.join(o)
 lvj = {1: '低', 2: '中', 3: '高'}
-P.append(f'''<section>{h2(12)}
+P.append(f'''<section>{h2('risk')}
 {risk_grid()}
 <div class="tw"><table class="tb"><thead><tr><th>No.</th><th>リスク</th><th>影響</th><th>可能性</th><th>対策</th></tr></thead><tbody>
 {''.join(f'<tr><th>R{n}</th><td>{esc(t)}</td><td>{lvj[i]}</td><td>{lvj[l]}</td><td>{esc(m)}</td></tr>' for n, t, i, l, m in RISKS)}
@@ -725,43 +879,65 @@ P.append(f'''<section>{h2(12)}
 <p class="note">{g('資金決済法', 'shikin')}、{g('特定商取引法の表記', 'tokusho')}、利用規約は、公開前に専門家に確認します。</p>
 </section>''')
 
-# 14 体制と資金
-P.append(f'''<section>{h2(13)}
+# 体制と資金
+P.append(f'''<section>{h2('org')}
 <h3>体制</h3>
 <div class="tw"><table class="tb"><thead><tr><th>役割</th><th>担当</th><th>時期</th></tr></thead><tbody>
-<tr><th>代表（企画・開発・運営）</th><td>プロダクトの責任者。数字を見て関門の判断をする</td><td>2026年〜</td></tr>
-<tr><th>発信パートナー</th><td>ラーメン系SNSアカウントの運営者。初期の認知とコミュニティ作り。取り分は売上の10%を仮置きし、書面で決める</td><td>2027年〜</td></tr>
+<tr><th>代表（企画・開発・運営）</th><td>プロダクトの責任者。開発も自分で行い、外注しない（開発費0円）。インタビューの聞き手を務め、関門の判断をする</td><td>2026年〜</td></tr>
+<tr><th>発信パートナー</th><td>ラーメン系SNSアカウントの運営者。初期の認知とコミュニティ作り、インタビュー相手の募集。取り分は売上の10%を仮置きし、書面で決める</td><td>2027年〜</td></tr>
 <tr><th>開発支援AI</th><td>設計・実装・文書作成の支援</td><td>2026年〜</td></tr>
 <tr><th>業務委託</th><td>問い合わせ対応、投稿の見回り、デザイン</td><td>2028年〜</td></tr>
-<tr><th>エンジニア・CS</th><td>規模に合わせて業務委託から始める</td><td>2030年〜</td></tr>
+<tr><th>CS（利用者の対応）</th><td>規模に合わせて業務委託を増やす</td><td>2030年〜</td></tr>
 <tr><th>専門家</th><td>弁護士（規約・資金決済法）、税理士（法人化後）</td><td>必要に応じて</td></tr>
 </tbody></table></div>
 <h3>資金計画</h3>
 <div class="tiles">
 {tile('手元に用意する資金（推奨）', '200万円', f'保守シナリオの最大累積赤字 ▲{abs(S["cons"]["min_cum"]) / 1e4:,.0f}万円＋予備')}
-{tile('2027年の費用', '約90万円', 'Mac・専門家確認・商標・SNS告知など')}
+{tile('2027年の費用', f'約{init27 / 1e4:.0f}万円', '専門家確認・商標・インタビュー謝礼・SNS告知など。開発費は0円')}
 {tile('法人化', '2029年1月', '合同会社。設立費用は約10万円')}
 {tile('外部からの資金', 'G4のあと検討', '日本政策金融公庫の創業融資、エンジェル投資など')}
 </div>
 <p>立ち上げは自己資金で行う{g('ブートストラップ', 'bootstrap')}です。毎月出ていくお金（{g('バーンレート', 'burn')}）が小さいため、売上が想定を下回っても長く続けられます。外から資金を入れるのは、関門G4（累計1万人）を越え、広げる速さを上げたいときだけにします。</p>
 </section>''')
 
-# 15 直近90日
-P.append(f'''<section>{h2(14)}
+# 直近90日
+P.append(f'''<section>{h2('next')}
 <div class="tw"><table class="tb"><thead><tr><th>時期</th><th>やること</th><th>担当</th><th>終わりの目安</th></tr></thead><tbody>
-<tr><td>2026年12月〜2027年1月</td><td>友人テスト（5〜10人・2週間）と感想の回収</td><td>代表</td><td>関門G1の判定</td></tr>
-<tr><td>2027年1月</td><td>ドメイン（menreki.jp など）を取る</td><td>代表</td><td>新しいURLで開ける</td></tr>
-<tr><td>2027年1月</td><td>商標を出願する（第9類・第42類）</td><td>代表</td><td>出願番号の取得</td></tr>
-<tr><td>2027年1月</td><td>チケットの値段と無料の枚数（15枚か30枚か）を決める</td><td>代表</td><td>価格表の確定</td></tr>
-<tr><td>2027年1月</td><td>発信パートナーとの取り分を書面で決める</td><td>代表</td><td>合意書</td></tr>
-<tr><td>2027年1〜4月</td><td>アカウント（本登録）と同期サーバーを作る</td><td>代表・開発支援AI</td><td>スマホとウェブで記録が同期</td></tr>
-<tr><td>2027年2〜4月</td><td>利用規約・プライバシーポリシー・特商法表記を改める</td><td>代表・専門家</td><td>専門家の確認済み</td></tr>
-<tr><td>2027年3月</td><td>Macを用意し、Apple Developerに登録する</td><td>代表</td><td>iPhoneアプリの試作が動く</td></tr>
+<tr><td class="nw">2026年12月〜2027年1月</td><td>友人テスト（5〜10人・2週間）と感想の回収</td><td>代表</td><td>「毎週記録したい」の割合が出る</td></tr>
+<tr><td class="nw">2027年1月前半</td><td>インタビュー①の相手を募集し、質問を1〜2人で試す</td><td>代表・発信パートナー</td><td>コア層8人の日程が決まる</td></tr>
+<tr><td class="nw">2027年1月</td><td><b>デプスインタビュー① コア層8人</b></td><td>代表</td><td>仮説H1・H2の判定</td></tr>
+<tr><td class="nw">2027年1月</td><td>ドメイン（menreki.jp など）を取る</td><td>代表</td><td>新しいURLで開ける</td></tr>
+<tr><td class="nw">2027年1月</td><td>商標を出願する（第9類・第42類）</td><td>代表</td><td>出願番号の取得</td></tr>
+<tr><td class="nw">2027年1月</td><td>チケットの値段と無料の枚数（15枚か30枚か）を決める</td><td>代表</td><td>価格表の確定</td></tr>
+<tr><td class="nw">2027年1月</td><td>発信パートナーとの取り分を書面で決める</td><td>代表</td><td>合意書</td></tr>
+<tr><td class="nw">2027年1〜2月</td><td>アカウントと同期の改善（公開ずみ。2台目のスマホでの確認など）</td><td>代表・開発支援AI</td><td>2台で同じ記録が見られる</td></tr>
+<tr><td class="nw">2027年2月</td><td><b>デプスインタビュー② ライト層6人、③ 試してもらう5人</b></td><td>代表</td><td>仮説H3・H4の判定</td></tr>
+<tr><td class="nw">2027年2〜4月</td><td>利用規約・プライバシーポリシー・特商法表記を改める</td><td>代表・専門家</td><td>専門家の確認済み</td></tr>
+<tr><td class="nw">2027年2月末</td><td><b>関門G1の判定</b>（続ける・直す・やめる）</td><td>代表</td><td>判定ボードが埋まる</td></tr>
+<tr><td class="nw">2027年3月</td><td>G1に合格したら、Macを用意してApple Developerに登録する</td><td>代表</td><td>iPhoneアプリの試作が動く</td></tr>
 </tbody></table></div>
 </section>''')
 
-# 16 用語集
+# 用語集
 GLOSS = [
+ ('顧客の検証', [
+  ('fit', 'フィットジャーニー', '事業が市場に受け入れられるまでの道のりを、段階（フィット）に分けて1つずつ確かめる考え方。CPF → PSF → SPF → PMF → GTMF の順に進む。'),
+  ('cpf', 'CPF（Customer / Problem Fit）', '狙う顧客に、解決したい困りごとが本当にある状態。'),
+  ('psf', 'PSF（Problem / Solution Fit）', '考えた解き方で、その困りごとが片づくと確かめられた状態。'),
+  ('spf', 'SPF（Solution / Product Fit）', '解き方が、使い続けられる製品の形になっている状態。'),
+  ('pmf', 'PMF（Product / Market Fit）', '製品が市場から強く求められ、放っておいても使われ、広がり始める状態。'),
+  ('gtmf', 'GTMF（Go-To-Market Fit）', '広げ方が市場に合い、集める費用に対して採算が取れる状態。'),
+  ('hypo', '仮説・仮説検証', '仮説は「おそらくこうだろう」という仮の答え。仮説検証は、それが当たっているかを事実で確かめること。'),
+  ('depth', 'デプスインタビュー', '1対1で時間をかけ、行動の理由や本音まで深く聞く調査。depth は「深さ」。'),
+  ('teiryo', '定量調査・定性調査', '定量調査はアンケートや利用記録など、人数や割合で測る調査。定性調査はインタビューなど、言葉や行動から理由をつかむ調査。'),
+  ('screen', 'スクリーニング', '調査の相手を、条件に合う人だけに絞ること。'),
+  ('semi', '半構造化インタビュー', '聞くことの大枠だけを決め、答えに合わせてその場で深く聞く方法。'),
+  ('iguide', 'インタビューガイド', '聞くことと時間の配分をまとめた台本。'),
+  ('bias', '確証バイアス', '自分の考えに合う答えばかりを集めてしまう心のくせ。誘導する質問につながる。'),
+  ('kj', 'KJ法（親和図法）', '1枚に1つの事実を書いたカードを、似たものどうしでまとめて整理する方法。考案した川喜田二郎の頭文字から。'),
+  ('insight', 'インサイト', '本人も言葉にしていなかった、行動の本当の理由。'),
+  ('ellis', '40%アンケート（ショーン・エリス・テスト）', '「この製品が使えなくなったらどう感じますか」と聞き、「とても残念」が40%以上ならPMFの目安とする方法。'),
+ ]),
  ('戦略・市場', [
   ('tam', 'TAM・SAM・SOM', 'TAM（Total Addressable Market）は理論上届きうる市場全体、SAM（Serviceable Available Market）は自社の商品と届け方で狙える市場、SOM（Serviceable Obtainable Market）は計画期間内に実際に取りにいく分。'),
   ('pest', 'PEST分析', '政治・法規（Politics）、経済（Economy）、社会（Society）、技術（Technology）の4つの外部環境から、機会と脅威を整理する手法。'),
@@ -834,7 +1010,7 @@ GLOSS = [
 ids = {i for _, items in GLOSS for i, _, _ in items}
 missing = set(GL) - ids
 assert not missing, missing
-P.append(f'''<section>{h2(15)}
+P.append(f'''<section>{h2('gloss')}
 <p>本文の下線つきの言葉は、ここにつながっています。</p>
 {''.join(f'<h3>{esc(grp)}</h3><dl class="gloss">' + ''.join(f'<div id="g-{i}"><dt>{esc(t)}</dt><dd>{esc(d)}</dd></div>' for i, t, d in items) + '</dl>' for grp, items in GLOSS)}
 </section>''')
@@ -848,6 +1024,10 @@ P.append('''<section class="src"><h2 id="src">出典</h2><ol>
 <li id="src5"><a href="https://developer.apple.com/jp/app-store/small-business-program/" rel="noopener">App Store Small Business Program</a></li>
 <li id="src6">毎日がラーメン（<a href="https://apps.apple.com/jp/app/id791934029" rel="noopener">App Store</a>／<a href="https://apps.apple.com/app/id1037158229" rel="noopener">店舗用アプリ</a>：2万4千軒・26万件以上の記録）</li>
 <li id="src7"><a href="https://www.jpo.go.jp/system/process/tesuryo/hyou.html" rel="noopener">特許庁「産業財産権関係料金一覧」</a>（商標の出願料・登録料）</li>
+<li id="src8"><a href="https://dev.classmethod.jp/articles/bizdev-withai/" rel="noopener">DevelopersIO「新規事業をAIで事前に仮説検証してみた」</a>（CPF → PSF → SPF の段階）</li>
+<li id="src9"><a href="https://review.firstround.com/how-superhuman-built-an-engine-to-find-product-market-fit/" rel="noopener">First Round Review（英語）</a>（ショーン・エリスの40%の目安）</li>
+<li id="src10">Guest, Bunce, Johnson「<a href="https://doi.org/10.1177/1525822X05279903" rel="noopener">How Many Interviews Are Enough?</a>」Field Methods, 2006年（英語）。60人への聞き取りを分析した研究</li>
+<li id="src11"><a href="https://crexgroup.com/ja/data/column/research-bpo/depth-interview-cost-guide/" rel="noopener">デプスインタビューの費用相場の解説</a>（調査会社に頼む場合の1人あたりの費用と謝礼）</li>
 </ol>
 <p class="note">市場・競合の情報は2026年12月に確認したものです。売上・費用の数字は、上の前提に基づく試算であり、将来の成果を約束するものではありません。</p>
 </section>
@@ -889,5 +1069,4 @@ P.append('''<section class="src"><h2 id="src">出典</h2><ol>
 ''')
 
 open(OUT, 'w', encoding='utf-8', newline='\n').write(''.join(P))
-init27 = sum(r['legal'] + r['mkt'] + r['other'] + r['infra'] for r in R['base'] if r['y'] == 2027)
 print('written', OUT, len(''.join(P)), 'init2027', round(init27))

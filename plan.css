@@ -82,7 +82,7 @@ i.s1{background:var(--s1)}i.s2{background:var(--s2)}i.s3{background:var(--s3)}i.
 .lb{fill:var(--ink);font-size:13px}
 .nt{font-size:12.5px;font-weight:700}
 .kk{fill:var(--ink);font-size:15px;font-weight:700}
-.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s3{fill:var(--s3)}.s4{fill:var(--s4)}.s5{fill:var(--s5)}.s6{fill:var(--s6)}.s7{fill:var(--s7)}
+.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s3{fill:var(--s3)}.s4{fill:var(--s4)}.s5{fill:var(--s5)}.s6{fill:var(--s6)}.s7{fill:var(--s7)}.s8{fill:var(--s8)}
 .up{fill:var(--s1)}.dn{fill:var(--s8)}.nu{fill:var(--nu)}.ink{fill:var(--ink)}
 .q1{fill:var(--q1)}.q2{fill:var(--q2)}.q3{fill:var(--q3)}
 .qd{fill:light-dark(rgba(37,125,224,.06),rgba(51,140,237,.10))}
@@ -149,6 +149,21 @@ i.s1{background:var(--s1)}i.s2{background:var(--s2)}i.s3{background:var(--s3)}i.
 .loop ol{margin:6px 0;padding-left:1.4em;font-size:14.5px}
 .loop li{margin:2px 0}.loop li::marker{font-weight:700;color:var(--s1)}
 .back{margin:2px 0 0;font-size:13px;color:var(--s1);font-weight:700}
+
+/* フィットジャーニー・インタビュー */
+.fp1{fill:#84b9f3}.fp2{fill:#519ced}.fp3{fill:#257de0}.fp4{fill:#1b64be}.fp5{fill:#0f4a96}
+.fpt{fill:#191919;font-size:9.5px;font-weight:700;pointer-events:none}.fpt.w{fill:#fff;font-size:11px}
+.st{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 9px;margin-bottom:3px;font-size:12px;font-weight:700;white-space:nowrap}
+.st.ok{background:light-dark(#e2f4e5,#14341b)}.st.now{background:var(--red);border-color:var(--red);color:#fff}.st.yet{color:var(--mut)}
+.dots{display:inline-flex;gap:4px;vertical-align:-2px}
+.dots i{width:14px;height:14px;border:1.5px solid var(--nu);border-radius:4px}
+.dots i.need{border:2px solid var(--s1);background:light-dark(rgba(37,125,224,.12),rgba(51,140,237,.22))}
+.nw{white-space:nowrap}
+.flow{row-gap:0;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.flow .fb i{border-radius:4px}
+.flow .fnv small{display:inline;margin-left:8px}
+.fd{grid-column:1/-1;font-size:13.5px;color:var(--mut)}
+.card ol{margin:6px 0;padding-left:1.4em;font-size:14.5px}.card ol li{margin:5px 0}
 
 /* KPI */
 .nsm{border:2px solid var(--s1);border-radius:14px;padding:12px 18px;margin:12px 0}

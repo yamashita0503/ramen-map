@@ -159,6 +159,13 @@ i.s1{background:var(--s1)}i.s2{background:var(--s2)}i.s3{background:var(--s3)}i.
 .dots i{width:14px;height:14px;border:1.5px solid var(--nu);border-radius:4px}
 .dots i.need{border:2px solid var(--s1);background:light-dark(rgba(37,125,224,.12),rgba(51,140,237,.22))}
 .nw{white-space:nowrap}
+.dots i.hit{background:repeating-linear-gradient(135deg,var(--s1) 0 2px,transparent 2px 4.5px)}
+.st.warn{background:light-dark(#fff0d6,#3d2c0c);border-color:light-dark(#e0b25a,#8a6a26)}
+.simnote{border:2px dashed var(--red);border-radius:12px;padding:10px 16px;font-size:14.5px}
+.simc{border-style:dashed}.simc .l{display:flex;justify-content:space-between;align-items:center;margin:2px 0}
+.pf{font-size:13.5px;color:var(--mut);margin:2px 0 6px}
+.qa{margin:0;font-size:14.5px;line-height:1.65}.qa dt{color:var(--mut);font-size:13px;margin-top:8px}.qa dt::before{content:"問　"}.qa dd{margin:0}
+.rd{font-size:14px;border-top:1px solid var(--line);padding-top:8px}
 .flow{row-gap:0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .flow .fb i{border-radius:4px}
 .flow .fnv small{display:inline;margin-left:8px}

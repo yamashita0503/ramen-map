@@ -43,30 +43,37 @@ jobs:
             app/package-lock.json
             app/ios/App/CapApp-SPM/Package.swift
   run:
-    name: 仮のiPhoneで動かす
-    runs-on: macos-26-intel   # Apple製チップの macos-26 は混んで割り当てられないことがある（2026-12-29）
+    name: 仮のiPhoneで動かす（${{ matrix.mac }}）
+    # Apple製チップの macos-26 は速いが、混んで割り当てられないことがある。Intel版は遅いが空いている。どちらかが通ればよい
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     env:
       CHECK: '1'
       ID: io.github.yamashita0503.menreki
     steps:
       - uses: actions/checkout@v7
-      - name: 仮のiPhoneを起動しておく
-        run: |
-          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
-          echo "U=$U" >> "$GITHUB_ENV"; xcrun simctl boot "$U"
       - name: 部品をそろえる
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-fund --no-audit; else npm install --ignore-scripts --no-fund --no-audit; fi
           npx cap telemetry off || true
           npm run sync
       - name: 組み立てる
+        timeout-minutes: 12
         run: |
           set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$U" -derivedDataPath build build | tee sim.log | grep -E "error:|BUILD" | tail -n 30
-      - name: 開いて、画面を写真に撮る
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee sim.log | grep -E "error:|BUILD" | tail -n 30
+      - name: 仮のiPhoneを起動する
         run: |
-          mkdir -p out; xcrun simctl bootstatus "$U" -b | tail -n 1
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17']; print(c[-1][1]); print(c[-1][0],file=sys.stderr)")
+          echo "U=$U" >> "$GITHUB_ENV"; xcrun simctl boot "$U"; time xcrun simctl bootstatus "$U" -b | tail -n 1
+      - name: 開いて、画面を写真に撮る
+        timeout-minutes: 12
+        run: |
+          mkdir -p out
           xcrun simctl spawn "$U" defaults write -g AppleLanguages -array ja; xcrun simctl spawn "$U" defaults write -g AppleLocale ja_JP
           xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$U" build/Build/Products/Debug-iphonesimulator/App.app
@@ -87,7 +94,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.mac }}
           path: |
             app/out
             app/sim.log

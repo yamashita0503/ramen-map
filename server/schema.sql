@@ -281,3 +281,18 @@ create policy "avatar: own delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'avatar' and (storage.foldername(name))[1] = (select auth.uid())::text);
 -- アカウントを消すと（delete_my_account）、auth.users から消えるので、プロフィールも一緒に消える。写真はアプリが先に消す
+
+
+-- ========== 動いているかの返事（ping_v1） ==========
+-- 返事だけをする窓口。記録には触らない。.github/workflows/keep-awake.yml が毎日使う
+create or replace function public.ping()
+returns text
+language sql
+volatile
+security invoker
+set search_path = ''
+as $$
+  select 'ok'::text;
+$$;
+revoke execute on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;

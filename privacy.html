@@ -58,6 +58,7 @@ small,.mut{color:var(--mut)}
 <tr><th>サービス</th><th>送るもの</th><th>使う場面</th></tr>
 <tr><td>OpenStreetMap のデータ検索（Overpass API：overpass.private.coffee、maps.mail.ru、overpass-api.de、overpass.kumi.systems のうち応答したもの）</td><td>撮った場所の位置、または「このあたりのお店をさがす」を押したときの地図の真ん中の位置</td><td>近くのラーメン店を探すとき</td></tr>
 <tr><td>OpenStreetMap Nominatim</td><td>入力した地名・駅名、Overpass が使えないときは撮った場所の位置</td><td>地図で場所を選ぶときの検索、お店さがしの予備</td></tr>
+<tr><td>GitHub Pages（このアプリと同じ置き場所にある、お店の一覧）</td><td>探す場所がふくまれる、約12km四方の区切りの番号（くわしい位置は送りません）</td><td>近くのラーメン店を探すとき、店名で探すとき</td></tr>
 <tr><td>国土地理院（地理院タイル・住所検索）</td><td>表示している地図の範囲、入力した地名</td><td>地図の表示、地名検索</td></tr>
 <tr><td>国土地理院（市区町村コード表）、jsDelivr（日本地図データ）</td><td>なし（ファイルを読み込むだけ）</td><td>市区町村の判定、制覇マップ</td></tr>
 <tr><td>unpkg（地図の部品 Leaflet）、Google Fonts（文字の形）</td><td>なし（ファイルを読み込むだけ）</td><td>画面の表示</td></tr>
@@ -87,10 +88,11 @@ small,.mut{color:var(--mut)}
 <h2 id="contact">お問い合わせ</h2>
 <p>質問や、記録を消してほしいというご連絡は、<a href="contact.html">お問い合わせ</a>のページからメールで受け付けています。いただいたメールアドレスと内容は、返事と、アプリを直すためだけに使います。</p>
 
-<h2>地図とデータの出典</h2>
+<h2 id="src">地図とデータの出典</h2>
 <ul>
 <li>地図：<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（国土地理院）</li>
 <li>お店の情報：© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors（ODbL）</li>
+<li>お店の一覧：<a href="https://overturemaps.org/">Overture Maps Foundation</a> の店データから、ラーメン店などを選んで作成しました。元のデータは Foursquare（© 2026 Foursquare Labs, Inc. Apache License 2.0）、Meta・Microsoft・Uberall ほか（CDLA Permissive 2.0）、AllThePlaces（CC0 1.0）です。くわしくは<a href="shops/NOTICE.txt">使用条件と、変えた点</a>をご覧ください。</li>
 <li>市区町村の形：<a href="https://www.npmjs.com/package/jpn-atlas">jpn-atlas</a>（国土数値情報 行政区域データをもとに作成）</li>
 <li>市区町村の名前：国土地理院 市区町村コード表</li>
 </ul>

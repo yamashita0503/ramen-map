@@ -230,3 +230,28 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 #dGeo .mut{margin:0}
 .taste{margin:0 0 12px;font-size:14px;color:var(--mut)}
 .taste.on{color:var(--ink);font-weight:700}
+/* 昔のラーメン写真を記録に入れる（iPhoneアプリだけ） */
+#dOld[open]{display:flex}#odH{flex:1;min-width:0;outline:0}#odX{flex:none}
+.odw0{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px;max-height:inherit}
+#odB{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+#odB p{margin:0}#odB>.btn{flex:none}
+.odn{font-weight:700}.odn b{font:400 44px/1 "Dela Gothic One",sans-serif;color:var(--red);margin-right:4px}
+.odt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.odt .th{width:100%;height:auto;aspect-ratio:1;background:var(--sea)}
+.ods summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer;list-style:none}
+.ods summary::-webkit-details-marker{display:none}
+.ods summary::before{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin:0 4px 0 2px;flex:none}
+.ods[open] summary::before{transform:rotate(45deg)}
+.ods summary span{color:var(--red);margin-left:auto}
+.ods ul{list-style:none;margin:4px 0 0;padding:0}
+.odr{border-top:1px solid var(--line)}
+.odm{display:grid;grid-template-columns:28px 60px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0}
+.odm input{width:26px;height:26px;min-height:0;padding:0;margin:0;accent-color:var(--red)}
+.odm .th{background:var(--sea)}
+.odm .tx{display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;padding:6px 0;min-height:52px;justify-content:center;text-align:start;overflow-wrap:anywhere}
+.odm small{color:var(--mut);font-size:13px}.odm small.odw{color:light-dark(#b3141a,#ff7a70);font-weight:700}
+.odm b.odq{color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.odo{padding:0 0 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.odo .chip{flex:0 1 auto;max-width:100%;border-radius:14px;text-align:start}
+.odi{display:flex;gap:6px;width:100%}.odi input{flex:1}.odi .btn{flex:none}
+.odo .lk,#odB>.lk{min-height:40px;font-size:14px;padding:0;align-self:flex-start}
+#odF:empty{display:none}

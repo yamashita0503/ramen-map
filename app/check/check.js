@@ -22,6 +22,19 @@ const photo = () => tryIt('RECORD', async () => {
  const i = document.querySelector('#cam'); i.files = d.files; i.dispatchEvent(new Event('change')); await wait(3500);
  return {perm: await Capacitor.Plugins.Geolocation.checkPermissions().then(r => r.location, e => String(e && e.code || e)), geoDialog: document.querySelector('#dGeo').open, rec: document.querySelector('#dRec').open};
 });
+/* 昔の写真を探して、記録に入れるところまで（写真は check/photos.py が作ったもの） */
+const $ = s => document.querySelector(s), oldT = () => $('#odH').textContent, until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await wait(300)) if (f()) return Date.now() - t; throw new Error('時間切れ ' + oldT()); };
+const oldL = () => [...document.querySelectorAll('.ods')].map(d => ({t: d.querySelector('summary').textContent, r: [...d.querySelectorAll('.odr')].map(r => r.querySelector('.tx').innerText.replace(/\n/g, ' ') + (r.querySelector('input').checked ? ' [x]' : ''))}));
+async function old() {
+ const P = Capacitor.Plugins.RamenPhotos; await tryIt('OLD access', () => P.access({})); P.addListener('scan', e => { if (e.found.length || e.done === e.total) say('OLD found', e); });
+ $('#oldGo').click(); await wait(1500);
+ await tryIt('OLD scan', async () => { $('#dOld [data-a=go]').click(); return until(() => /見つかった|調べました/.test(oldT()), 240000); }, 250000);
+ say('OLD list', oldL()); say('OLD text', $('#odB').innerText.slice(0, 200)); await wait(3000); say('OLD thumbs', [document.querySelectorAll('.odr img[src]').length, document.querySelectorAll('.odr img').length]); await shot('old-list');
+ await tryIt('OLD pick', async () => { const r = $('.ods[data-s=pick] .odr'); r.querySelector('[data-e]').click(); await wait(800); const o = $('.ods[data-s=pick] .odo'), n = [...o.querySelectorAll('.chip')].map(b => b.innerText.replace(/\n/g, ' ')); o.querySelector('.chip').click(); return {n, foot: $('#odF').innerText, toast: $('#toast').innerText}; });
+ await tryIt('OLD put', async () => { $('#dOld [data-a=put]').click(); return until(() => /入れました/.test(oldT()), 90000); }, 95000);
+ say('OLD done', $('#odB').innerText); await shot('old-done'); $('#dOld [data-a=map]').click(); await wait(6000); say('OLD map', {pend: $('#pend').innerText, cnt: $('#cnt').innerText}); await shot('old-map');
+ await tryIt('OLD again', async () => { $('#pickPh').click(); await wait(1500); $('#dOld [data-a=go]').click(); const ms = await until(() => /見つかった|調べました/.test(oldT()), 60000); return {ms, l: oldL()}; }, 70000);
+}
 async function run() {
  round = await count().catch(e => { say('IDB', String(e)); return 0; });
  say('OPENED', String(round));
@@ -31,6 +44,8 @@ async function run() {
  await wait(9000);
  if (round === 2) { await shot('reopen'); say('DONE', '2'); return; }
  if (round === 3) { await photo(); await shot('geo-explain'); document.querySelector('#dGeo [value=ok]').click(); await wait(5000); await shot('geo-prompt'); say('DONE', '3'); return; }
+ if (round === 4) { document.querySelector('#oldGo').click(); await wait(3000); await shot('old-intro'); document.querySelector('#dOld [data-a=go]').click(); await wait(8000); await shot('old-ask'); say('DONE', '4'); return; }
+ if (round === 5) { await old(); say('DONE', '5'); return; }
  say('FONT', {zen: document.fonts.check('16px "Zen Kaku Gothic New"'), dela: document.fonts.check('16px "Dela Gothic One"')});
  say('MAP', {tiles: document.querySelectorAll('#map .leaflet-tile-loaded').length, acct: !document.querySelector('#acct').hidden, iab: !document.querySelector('#iab').hidden});
  await shot('map');

@@ -228,7 +228,7 @@ async function rmWant(id, quiet) {
 
 function render() {
  iabUI();
- demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI(); camUI(); acctUI();
+ demo = ready && !S.meta.started && !S.bowls.size; A = agg(); $('#demo').hidden = !demo; $('#first').hidden = !ready || demo || !!S.meta.firstOk; bkUI(); camUI(); acctUI(); $('#oldTip').hidden = !PHO || !ready || !!S.meta.oldOk;
  const F = A.filter(match), cnt = n => A.filter(s => s.styles.has(n)).length;
  $('#chips').innerHTML = `<button class="chip" type="button" data-s="" aria-pressed="${!fS.size}">すべて</button>` + STY.map(([n, c]) => { const k = cnt(n); return `<button class="chip${k ? '' : ' z'}" type="button" data-s="${n}" aria-pressed="${fS.has(n)}" style="--c:${c}"><i></i>${n}<small>${k}</small></button>`; }).join('');
  renderPins(F);
@@ -513,7 +513,7 @@ async function osmNear(ll, rad = 350, lim = 8) {
 /* ---------- 写真から記録 ---------- */
 /* 「一杯を撮る」はカメラを開く。前に撮った写真は「写真から」で選ぶ */
 $('#shoot').onclick = () => { warmLoc(); $('#cam').value = ''; $('#cam').click(); };
-$('#pickPh').onclick = () => { $('#file').value = ''; $('#file').click(); };
+$('#pickPh').onclick = () => { if (PHO) { odOpen(); return; } $('#file').value = ''; $('#file').click(); };
 $('#cam').onchange = () => { const f = $('#cam').files[0]; if (f) openNew(f, true); };
 $('#file').onchange = () => { const f = $('#file').files[0]; if (f) openNew(f); };
 function loadImg(src) { return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = src; }); }
@@ -702,11 +702,11 @@ function anchor(L0, t) {
  if (L0.src === 'osm' && t.lc && t.osm) return {lat: t.lc.lat, lng: t.lc.lng, k: 'osm'};
  const va = vaOf(t.old), moved = rec.map && va && va.k === 'ev' && km(rec.map, va) > 0.1;
  if (va && !moved) return va;
- const e = rec.ev; if (!e || (e.acc || 0) > 100 || km(e, L0) > 0.1) return null;
+ const e = rec.old ? null : rec.ev; if (!e || (e.acc || 0) > 100 || km(e, L0) > 0.1) return null;
  return {lat: e.lat, lng: e.lng, k: 'ev'};
 }
 const dateOk = () => !rec.d0 || $('#rDate').value === rec.d0;
-function verified() { if (!rec || !rec.ev || !dateOk()) return null; const A = anchor(shopLoc(), target()); if (!A) return null; const d = km(rec.ev, A) * 1000; return d <= thr(rec.ev) ? Math.round(d) : null; }
+function verified() { if (!rec || !rec.ev || rec.old || !dateOk()) return null; const A = anchor(shopLoc(), target()); if (!A) return null; const d = km(rec.ev, A) * 1000; return d <= thr(rec.ev) ? Math.round(d) : null; }
 function locUI() {
  if (!rec) return; const L0 = shopLoc();
  const t = L0 ? {map: '地図で選んだ場所', osm: '地図のデータにあるお店の場所', mine: '記録済みのお店の場所', want: '行きたいリストのお店の場所', live: '今いる場所', photo: '写真の位置情報'}[L0.src] : 'まだ決まっていません';
@@ -724,6 +724,7 @@ function locUI() {
 /* 実食認証が付かない理由を、そのつど具体的に出す */
 function noVer(L0) {
  const e = rec.ev;
+ if (rec.old) return '昔の写真から入れた記録です（昔の写真用の印は準備中です）';
  if (!e) return rec.id ? '' : rec.locErr ? '今いる場所が分からなかったため' : rec.noGeo ? '今いる場所を使っていないため（お店にいるなら「今いる場所で探す」で付けられます）' : rec.fresh ? '' : rec.here ? '前に撮った写真のため（お店で「一杯を撮る」で撮ると付きます）' : '写真に撮った場所が入っていないため（その場で「一杯を撮る」で撮ると付きます）';
  if (!dateOk()) return '日付を撮った日から変えています';
  if (!L0 || !$('#rShop').value.trim()) return '';
@@ -760,7 +761,7 @@ $('#rPick').onclick = () => { const r = rec, L0 = shopLoc(); dRec.close(); start
 $('#fRec').onsubmit = e => { e.preventDefault(); save(); };
 /* 入力欄で改行を押しても保存しない（キーボードを閉じるだけ） */
 $('#fRec').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
-function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, ev: b.ev ? {...b.ev} : null, found: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : b.pend ? cfg().mode : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null, pr: b.pr || 0, wt: b.wt || 0, pend: b.pend ? 1 : 0, d0: b.ev && b.ev.d || b.date}; fillRec({title: b.pend ? '採点する' : '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.pend ? 80 : b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
+function openEdit(id) { const b = S.bowls.get(id); if (!b) return; const s = S.shops.get(b.sid), ps = okParts(b); rec = {id: b.id, ts: b.ts, img: b.img, style: b.style, here: null, ev: b.ev ? {...b.ev} : null, found: null, cand: null, cands: null, map: null, fresh: false, touched: new Set(['shop', 'dish', 'style']), oldSid: b.sid, mode: ps ? 'items' : b.pend ? cfg().mode : 'simple', parts: ps ? Object.fromEntries(ps.map(p => [p.k, p.v])) : {}, v: b.v || 0, vd: b.vd ?? null, pr: b.pr || 0, wt: b.wt || 0, old: b.old ? 1 : 0, pend: b.pend ? 1 : 0, d0: b.ev && b.ev.d || b.date}; fillRec({title: b.pend ? '採点する' : '記録を直す', shop: s ? s.name : '', dish: b.dish, score: b.pend ? 80 : b.score, date: b.date, memo: b.memo, del: true}); dRec.showModal(); }
 $('#pendGo').onclick = () => { if (PB[0]) openEdit(PB[0].id); };
 async function save(later) {
  const r = rec; if (!r) return; const name = $('#rShop').value.trim(); if (!name) { $('#rShopErr').hidden = false; $('#rShop').scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
@@ -779,7 +780,7 @@ async function save(later) {
  /* 撮った場所と日は、記録の中にしまって直せないようにする（あとでお店を直したときに、認証を計算し直すため） */
  const ev = r.ev ? {lat: +r.ev.lat.toFixed(5), lng: +r.ev.lng.toFixed(5), acc: Math.round(r.ev.acc || 0), d: r.ev.d || r.d0} : null;
  const keepOld = !r.ev && r.v && b0date === r.d0 && (!r.oldSid || s.id === r.oldSid);
- const b = {id: r.id || nid(), sid: s.id, dish: $('#rDish').value.trim().slice(0, 60), style: r.style || 'その他', score, parts, memo: $('#rMemo').value.trim().slice(0, 200), date: $('#rDate').value || today(), img: r.img || '', ts: r.ts || Date.now(), v: v != null || keepOld ? 1 : 0, vd: v != null ? v : keepOld ? r.vd ?? null : null, pend, pr: r.pr || 0, wt: r.wt || 0, ...(ev ? {ev} : {})};
+ const b = {id: r.id || nid(), sid: s.id, dish: $('#rDish').value.trim().slice(0, 60), style: r.style || 'その他', score, parts, memo: $('#rMemo').value.trim().slice(0, 200), date: $('#rDate').value || today(), img: r.img || '', ts: r.ts || Date.now(), v: v != null || keepOld ? 1 : 0, vd: v != null ? v : keepOld ? r.vd ?? null : null, pend, pr: r.pr || 0, wt: r.wt || 0, ...(r.old ? {old: 1} : {}), ...(ev ? {ev} : {})};
  dRec.close(); rec = null; const g0 = gains();
  if (!S.meta.started) { await saveMeta({started: true}); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} }
  if (!old || JSON.stringify(s) !== was) await put('shops', s);
@@ -801,7 +802,7 @@ async function save(later) {
 async function recheck(s, skip) {
  const va = vaOf(s); let up = 0;
  for (const x of [...S.bowls.values()]) {
-  if (x.sid !== s.id || !x.ev || x.id === skip) continue;
+  if (x.sid !== s.id || !x.ev || x.old || x.id === skip) continue;
   const d = va ? km(x.ev, va) * 1000 : Infinity, ok = !!va && x.date === x.ev.d && d <= thr(x.ev), nv = ok ? 1 : 0, nd = ok ? Math.round(d) : null;
   if ((x.v || 0) !== nv || (x.vd ?? null) !== nd) { if (nv && !x.v) up++; await put('bowls', {...x, v: nv, vd: nd}); }
  }
@@ -812,6 +813,151 @@ $('#rDel').onclick = async () => {
  await del('bowls', id); const gone = ![...S.bowls.values()].some(x => x.sid === b.sid); if (gone) await del('shops', b.sid);
  toast('消しました', async () => { if (gone && s) await put('shops', s); await put('bowls', b); });
 };
+
+/* ---------- 昔のラーメン写真を取り込む（iPhoneアプリだけ） ----------
+   写真を調べるのは app/ios/App/App/RamenPhotos.swift（iPhoneの中だけで調べる）。
+   ここでは、見つかった写真を一杯ごとにまとめ、撮った場所とお店の一覧（shops/。アプリの中に入っている）から
+   店名を決めて、選んだものだけを「未採点」の記録に入れる。
+   取り込んだ記録には old の印が付く。昔の写真の実食認証は、サーバーで確かめてから付ける決まりなので、ここでは付けない */
+const PHO = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.RamenPhotos || null;
+const dOld = $('#dOld'), OD_HI = .5, OD_RA = .8;
+let od = null;
+/* 前に取り込んだ写真（1）と、ラーメンではないと答えた写真（0）。この端末だけに残す */
+const phSeen = () => S.meta.ph && typeof S.meta.ph === 'object' ? S.meta.ph : {};
+/* 90分以内に300m以内で撮った写真は、同じ一杯とみなす */
+function meals(L) {
+ const out = [];
+ for (const x of [...L].sort((a, b) => b.t - a.t)) {
+  const g = out[out.length - 1], at = inJp(x.lat, x.lng) ? {lat: x.lat, lng: x.lng, acc: Math.min(num(x.acc) ? x.acc : 30, 5000)} : null;
+  if (g && g.ph[g.ph.length - 1].t - x.t < 90 * 60e3 && (!at || !g.at || km(at, g.at) < .3)) { g.ph.push(x); if (x.s > g.best.s) g.best = x; if (at && !g.at) g.at = at; }
+  else out.push({ph: [x], best: x, at, sel: false, shop: null, cs: [], note: ''});
+ }
+ return out;
+}
+/* 撮った場所のまわりのお店。記録したことのあるお店を先に見て、同じお店は1つにする */
+async function oldNear(p) {
+ const rad = Math.max(200, Math.min(p.acc, 300) * 1.5 + 150), near = x => ({...x, d: km(x, p)});
+ const mine = [...S.shops.values()].filter(s => num(s.lat)).map(s => near({name: s.name, lat: s.lat, lng: s.lng, osm: s.osm || '', sid: s.id})).filter(x => x.d < rad / 1000);
+ const L = (await shopsIn('a', p, rad).catch(() => [])).filter(x => !mine.some(m => sameShop(m, x))).map(near), seen = new Set();
+ return [...mine, ...L].sort((a, b) => a.d - b.d).filter(x => { const k = nm(x.name); return !seen.has(k) && seen.add(k); }).slice(0, 12);
+}
+const odDate = g => ymd(g.best.t);
+const odSame = (g, s) => { const d = odDate(g); return [...S.bowls.values()].some(b => { if (b.date !== d) return false; const o = S.shops.get(b.sid); return o && (nm(o.name) === nm(s.name) || (s.osm && o.osm === s.osm)); }); };
+function odSet(g, s, sel) { g.shop = s; g.note = s && odSame(g, s) ? 'この日の記録があります' : ''; g.sel = !!s && sel && !g.note; }
+async function odMatch() {
+ const no = phSeen(), G = meals([...od.hit.values()].filter(x => !(x.id in no))), gone = goneSet();
+ for (const g of G) {
+  if (g.at) g.cs = await oldNear(g.at);
+  /* 自動で決めるのは、まちがえにくいときだけ（記録の画面と同じ決め方） */
+  const [a, b] = g.cs, by = !!a && a.d <= .06, sure = by && g.at.acc <= 100 && (!b || b.d - a.d > .04) && !gone.has(a.osm), hi = g.best.s >= OD_HI;
+  if (sure) odSet(g, a, hi);
+  /* 「ラーメン」と判定されていない丼（うどんやみそ汁も混ざる）は、近くにラーメン店があるときだけ上に出す。ただの食べ物は、すぐそばにないと出さない */
+  g.sec = !hi ? by ? 'low' : 'no' : g.best.s < OD_RA && !(a && a.d <= .12) ? 'low' : sure ? 'ok' : a ? 'pick' : 'none';
+ }
+ od.G = G.filter(g => g.sec !== 'no');
+}
+const odEl = h => { $('#odB').innerHTML = h; };
+function odUI() {
+ if (!od) return; const f = $('#odF'), s = od.step; f.hidden = s === 'intro' || s === 'no';
+ $('#odH').textContent = {intro: '昔のラーメン写真を入れる', no: '写真を見る許可が要ります', scan: 'ラーメンを探しています', match: 'お店を調べています', list: '見つかったラーメン', none: '写真を調べました', put: '記録に入れています', done: '記録に入れました'}[s];
+ if (s === 'intro') odEl(`<ul class="geoU"><li><b>写真を自動で探します</b>iPhoneの中から、ラーメンらしい写真を見つけます</li><li><b>店名も自動で入ります</b>撮った場所から、近くのラーメン店を調べます</li><li><b>確かめてから、まとめて記録</b>点数は、あとからゆっくり付けられます</li></ul>
+  <p class="mut">写真を調べるのは、このiPhoneの中だけです。探しているあいだ、写真も撮った場所も外に送りません。<a href="privacy.html#old" target="_blank" rel="noopener">くわしく</a></p>${od.ask ? '<p class="mut">次に写真へのアクセスをたずねられたら、「フルアクセスを許可」を押してください。「アクセスを制限」を選ぶと、選んだ写真だけを調べます。</p>' : ''}
+  <button type="button" class="btn pri" data-a="go">ラーメンの写真を探す</button><button type="button" class="btn" data-a="one">写真を1枚だけ選んで記録する</button>`);
+ if (s === 'no') odEl(`<p>設定アプリで「麺歴」の「写真」を「フルアクセス」にしてください。もどったら、もう一度「ラーメンの写真を探す」を押してください。</p><button type="button" class="btn pri" data-a="set">設定を開く</button><button type="button" class="btn" data-a="one">写真を1枚だけ選んで記録する</button>`);
+ if (s === 'scan') { if (!$('#odN')) odEl('<p id="odN" class="odn"></p><div class="pb"><i id="odP"></i></div><p id="odC" class="mut"></p><div id="odT" class="odt"></div>'); odScan(); f.innerHTML = '<span class="sp"></span><button type="button" class="btn" data-a="stop">ここまでで見る</button>'; }
+ if (s === 'match') { odEl('<p class="mut">撮った場所の近くのラーメン店を調べています…</p>'); f.innerHTML = ''; }
+ if (s === 'none') { odEl(`<p>${od.done.toLocaleString()}枚を調べましたが、${Object.keys(phSeen()).length ? '新しい' : ''}ラーメンらしい写真は見つかりませんでした。</p>${odLim()}`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn pri" data-a="x">閉じる</button>'; }
+ if (s === 'list') odList();
+ if (s === 'put') { odEl(`<p id="odN" class="odn"></p><div class="pb"><i id="odP"></i></div>`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn" data-a="halt">ここでやめる</button>'; }
+ if (s === 'done') { const n = od.made.b.length; odEl(`<p class="odn"><b>${n}</b>杯</p><p>${od.made.n}軒のラーメンが、地図に入りました。${od.miss ? `写真を読めなかった${od.miss}杯は、写真なしで入れました。` : ''}</p>${od.nw.length ? `<p><b>${od.nw.map(esc).join('<br>')}</b></p>` : ''}<p class="mut">点数はまだ付いていません。上に出る「採点する」や、お店のカードから、いつでも付けられます。</p><button type="button" class="lk" data-a="undo">今の${n}杯を取り消す</button>`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn pri" data-a="map">地図で見る</button>'; }
+}
+const odLim = () => od.state === 'limited' ? '<p class="mut">いまは、選んだ写真だけを調べています。<button type="button" class="lk" data-a="more">見せる写真を増やす</button></p>' : od.unread ? `<p class="mut">iCloudにだけあって読めなかった写真が${od.unread.toLocaleString()}枚あります。Wi-Fiにつないで写真アプリを開いてから、もう一度ためすと読めることがあります。</p>` : '';
+function odScan() {
+ const n = od.hit.size; $('#odN').innerHTML = `<b>${n.toLocaleString()}</b>枚のラーメン`; $('#odP').style.width = (od.total ? od.done / od.total * 100 : 0).toFixed(1) + '%';
+ $('#odC').textContent = od.total ? `${od.total.toLocaleString()}枚のうち${od.done.toLocaleString()}枚を調べました${od.early ? `（${od.early}まで）` : ''}。画面は開いたままにしてください。` : '写真を数えています…';
+}
+/* 小さな写真は、見えたものから4枚ずつ読む */
+const TH = {c: new Map(), q: [], n: 0};
+function thGo() { while (TH.n < 4 && TH.q.length) { const im = TH.q.shift(), id = im.dataset.ph; if (!im.isConnected) continue; TH.n++; PHO.image({id, size: 144, fast: true}).then(r => { if (okImg(r.d)) { TH.c.set(id, r.d); im.src = r.d; } }, () => {}).finally(() => { TH.n--; thGo(); }); } }
+const thIO = PHO && new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { thIO.unobserve(e.target); TH.q.push(e.target); } thGo(); }, {rootMargin: '300px'});
+const thImg = id => `<img class="th" alt="" width="60" height="60" data-ph="${esc(id)}"${TH.c.has(id) ? ` src="${TH.c.get(id)}"` : ''}>`;
+const thWatch = el => el.querySelectorAll('img[data-ph]:not([src])').forEach(i => thIO.observe(i));
+const odRow = (g, i) => {
+ const s = g.shop, far = s && num(s.d) ? ` · お店から約${Math.round(s.d * 1000)}m` : '';
+ return `<li class="odr" data-g="${i}"><div class="odm"><input type="checkbox" data-c aria-label="この一杯を記録に入れる"${g.sel ? ' checked' : ''}${s ? '' : ' disabled'}>${thImg(g.best.id)}<button type="button" class="tx" data-e aria-expanded="${!!g.op}"><b${s ? '' : ' class="odq"'}>${s ? esc(s.name) : g.cs.length ? 'お店を選ぶ' : '店名を入れる'}</b><small>${fd(odDate(g))}${far}${g.ph.length > 1 ? ` · 写真${g.ph.length}枚` : ''}</small>${g.note ? `<small class="odw">${g.note}</small>` : ''}</button></div>${g.op ? `<div class="odo"><div class="chips wrap">${g.cs.map((c, k) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${s === c}">${esc(c.name)}<small>${Math.round(c.d * 1000)}m</small></button>`).join('')}</div><div class="odi"><input placeholder="店名を入れる" list="shopDl" maxlength="60" enterkeyhint="done" aria-label="店名"${s && !g.cs.includes(s) ? ` value="${esc(s.name)}"` : ''}><button type="button" class="btn" data-n>決める</button></div><button type="button" class="lk" data-no>これはラーメンではない</button></div>` : ''}</li>`;
+};
+const OSEC = [['ok', 'お店が分かりました', '違うものがあれば、店名を押して直せます'], ['pick', 'お店を選んでください', '近くに何軒かあるので、店名を押して選んでください'], ['none', 'お店が分からない写真', '撮った場所が残っていないか、近くにラーメン店がありません。店名を入れると記録できます'], ['low', 'ラーメンではないかもしれない写真', '']];
+function odList() {
+ const has = k => od.G.some(g => g.sec === k && !g.no), n = od.G.filter(g => !g.no && g.sec !== 'low').length;
+ odEl(`<p class="mut">${od.done.toLocaleString()}枚を調べて、${n.toLocaleString()}杯見つかりました。</p>${odLim()}` + OSEC.filter(([k]) => has(k)).map(([k, t, d]) => { const L = od.G.map((g, i) => [g, i]).filter(([g]) => g.sec === k && !g.no); return `<details class="ods" data-s="${k}"${k === 'ok' || k === 'pick' || !has('ok') && !has('pick') ? ' open' : ''}><summary>${t}<span>${L.length}杯</span></summary>${d ? `<p class="mut">${d}</p>` : ''}<ul>${L.map(([g, i]) => odRow(g, i)).join('')}</ul></details>`; }).join(''));
+ thWatch($('#odB')); odFoot();
+}
+function odFoot() { const n = od.G.filter(g => g.sel && !g.no).length; $('#odF').innerHTML = `<button type="button" class="btn" data-a="x">やめる</button><span class="sp"></span><button type="button" class="btn pri" data-a="put"${n ? '' : ' disabled'}>${n ? `${n}杯を記録に入れる` : '入れる写真を選んでください'}</button>`; }
+function odDraw(i) { const li = $(`#odB [data-g="${i}"]`); if (!li) return; li.outerHTML = odRow(od.G[i], i); thWatch($('#odB')); }
+/* お店を決めたら、すぐ近くで撮った、まだ決まっていない写真にも同じお店を入れる（よく行くお店を何度も選ばなくてすむように） */
+function odPick(i, s) {
+ const g = od.G[i]; odSet(g, s, true); g.op = false; odDraw(i); let n = 0;
+ if (s && g.at) od.G.forEach((x, k) => { if (k === i || x.no || x.shop || x.sec === 'low' || !x.at || km(x.at, g.at) > .05) return; const c = x.cs.find(c => nm(c.name) === nm(s.name)) || (s.typed ? {...s, d: undefined} : null); if (c) { odSet(x, c, true); odDraw(k); n++; } });
+ if (n) toast(`同じ場所で撮った${n}杯にも「${s.name}」を入れました`); odFoot();
+}
+async function odGo() {
+ let a = await PHO.access({ask: true}).catch(() => ({state: 'no'})); if (!od) return;
+ od.state = a.state; if (a.state !== 'full' && a.state !== 'limited') { od.step = 'no'; odUI(); return; }
+ const me = od; Object.assign(od, {step: 'scan', total: a.n, done: 0, hit: new Map(), early: '', unread: 0}); odUI();
+ const seen = phSeen(), h = await PHO.addListener('scan', e => {
+  if (od !== me || od.step !== 'scan') return; od.done = e.done; od.total = e.total; const nw = (e.found || []).filter(x => !(x.id in seen)); for (const x of nw) od.hit.set(x.id, x);
+  const last = nw[nw.length - 1]; if (last) { od.early = fd(ymd(last.t)); const t = $('#odT'); for (const x of nw.filter(x => x.s >= OD_HI)) t.insertAdjacentHTML('afterbegin', thImg(x.id)); while (t.children.length > 12) t.lastChild.remove(); thWatch(t); }
+  odScan();
+ });
+ let r = {}; try { r = await PHO.scan(); } catch (e) { toast('写真を調べられませんでした。もう一度ためしてください。'); } finally { h.remove(); }
+ if (od !== me) return; od.done = r.done ?? od.done; od.unread = r.unread || 0; od.step = 'match'; odUI();
+ await odMatch(); if (od !== me) return; od.step = od.G.length ? 'list' : 'none'; odUI(); $('#odB').scrollTop = 0;
+}
+/* 保存先のお店：地図のデータの番号が同じか、同じ名前で300m以内。なければ作る */
+function oldShop(g) {
+ const s = g.shop, L = [...S.shops.values()], pos = num(s.lat) ? s : g.at;
+ const o = (s.sid && S.shops.get(s.sid)) || (s.osm && L.find(x => x.osm === s.osm)) || L.find(x => nm(x.name) === nm(s.name) && (!pos || !num(x.lat) || km(x, pos) < .3)); if (o) return [o, false];
+ return [{id: nid(), name: str(s.name, 60), lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, pref: '', area: '', muni: '', osm: s.osm || '', ts: Date.now(), ...(s.osm && num(s.lat) ? {va: {lat: s.lat, lng: s.lng, k: 'osm'}} : {})}, true];
+}
+const putQ = async (c, o) => { o.up = Date.now(); S[c].set(o.id, o); await store.put(c, o); mark(c, o.id, o.up); };
+async function odPut() {
+ const L = od.G.filter(g => g.sel && g.shop && !g.no), me = od, g0 = gains(), sh = new Set(), ph = {...phSeen()}; Object.assign(od, {step: 'put', halt: false, miss: 0, made: {b: [], s: [], ph: [], n: 0}}); odUI();
+ if (!S.meta.started) await saveMeta({started: true});
+ for (let i = 0; i < L.length && !me.halt; i++) {
+  const g = L[i]; if ($('#odN')) { $('#odN').innerHTML = `<b>${i + 1}</b> / ${L.length}杯`; $('#odP').style.width = ((i + 1) / L.length * 100).toFixed(1) + '%'; }
+  const img = await PHO.image({id: g.best.id, size: 320}).then(r => okImg(r.d) ? r.d : '', () => ''), [s, nw] = oldShop(g), date = odDate(g); if (!img) me.miss++;
+  if (nw) { await putQ('shops', s); me.made.s.push(s.id); } sh.add(s.id);
+  const b = {id: nid(), sid: s.id, dish: '', style: guess(s.name) || 'その他', score: 0, parts: [], memo: '', date, img, ts: g.best.t || Date.now(), v: 0, vd: null, pend: 1, pr: 0, wt: 0, old: 1, ...(g.at ? {ev: {lat: +g.at.lat.toFixed(5), lng: +g.at.lng.toFixed(5), acc: Math.round(g.at.acc), d: date}} : {})};
+  await putQ('bowls', b); me.made.b.push(b.id); for (const x of g.ph) { ph[x.id] = 1; me.made.ph.push(x.id); }
+ }
+ me.made.n = sh.size; await saveMeta({ph, oldOk: true}); render();
+ const g1 = gains(); me.nw = [...new Set([...g1].filter(([k]) => !g0.has(k)).map(([, t]) => t))]; if (me.nw.length > 4) me.nw = [...me.nw.slice(0, 3), `ほか${me.nw.length - 3}個も達成！`]; me.step = 'done'; if (od === me) odUI(); enrich();
+}
+async function odUndo() {
+ const m = od.made, ph = {...phSeen()}; if (!await conf(`今入れた${m.b.length}杯を取り消しますか？ 写真は消えません。`, '取り消す')) return;
+ for (const id of m.b) { S.bowls.delete(id); await store.del('bowls', id); mark('bowls', id, -Date.now()); }
+ for (const id of m.s) if (![...S.bowls.values()].some(b => b.sid === id)) { S.shops.delete(id); await store.del('shops', id); mark('shops', id, -Date.now()); }
+ m.ph.forEach(id => delete ph[id]); await saveMeta({ph}); render(); dOld.close(); toast(`${m.b.length}杯を取り消しました`);
+}
+async function odOpen() { const a = await PHO.access({}).catch(() => ({state: 'no'})); od = {step: 'intro', ask: a.state === 'ask', state: a.state, done: 0, G: []}; odUI(); if (!dOld.open) dOld.showModal(); $('#odB').scrollTop = 0; }
+if (PHO) {
+ dOld.addEventListener('close', () => { if (od && od.step === 'scan') PHO.stop().catch(() => {}); if (od) od.halt = true; od = null; });
+ $('#odX').onclick = () => dOld.close();
+ $('#oldGo').onclick = odOpen; $('#oldX').onclick = async () => { await saveMeta({oldOk: true}); render(); toast('昔の写真は、下の「写真から」でいつでも入れられます'); };
+ dOld.onclick = e => {
+  const a = e.target.closest('[data-a]'), li = e.target.closest('[data-g]');
+  if (a) ({go: odGo, one: () => { dOld.close(); $('#file').value = ''; $('#file').click(); }, set: () => { PHO.settings().catch(() => {}); od.step = 'intro'; odUI(); }, stop: () => { a.disabled = true; PHO.stop().catch(() => {}); }, x: () => dOld.close(), more: () => PHO.more().then(odGo, () => {}), put: odPut, halt: () => { od.halt = true; a.disabled = true; }, undo: odUndo, map: () => { dOld.close(); fS.clear(); fq = ''; $('#q').value = ''; sel = null; selW = null; toMap(() => fitPts(ptsOf(A))); }})[a.dataset.a]();
+  else if (li) {
+   const i = +li.dataset.g, g = od.G[i], k = e.target.closest('[data-k]');
+   if (e.target.closest('[data-e]') || (e.target.closest('.th') && !g.shop)) { g.op = !g.op; odDraw(i); }
+   else if (k) odPick(i, g.cs[+k.dataset.k]);
+   else if (e.target.closest('[data-n]')) { const v = li.querySelector('.odi input').value.trim(); if (!v) return; odPick(i, g.cs.find(c => nm(c.name) === nm(v)) || {name: str(v, 60), typed: true, osm: ''}); }
+   else if (e.target.closest('[data-no]')) { g.no = true; g.sel = false; const ph = {...phSeen()}; g.ph.forEach(x => { ph[x.id] = 0; }); saveMeta({ph}); li.remove(); odFoot(); }
+  }
+ };
+ dOld.addEventListener('change', e => { const li = e.target.closest('[data-g]'); if (!li || !e.target.matches('[data-c]')) return; const g = od.G[+li.dataset.g]; g.sel = e.target.checked && !!g.shop; odFoot(); });
+ dOld.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('.odi input')) { e.preventDefault(); e.target.blur(); e.target.closest('.odi').querySelector('[data-n]').click(); } });
+}
 
 /* ---------- 採点のしかた ---------- */
 const dSc = $('#dSc'); let scD = null;
@@ -1064,13 +1210,13 @@ function camUI() {
  const k = isIOS() ? '設定アプリ →「プライバシーとセキュリティ」→「位置情報サービス」→「カメラ」を「このAppの使用中のみ許可」にし、「正確な位置情報」もオンにします。' : isAndroid() ? 'カメラアプリの設定にある「位置情報を保存」や「位置タグ」（機種によって名前が違います）をオンにします。' : '';
  const show = ready && !demo && !!k && S.bowls.size > 0 && !S.meta.camOk && $('#first').hidden && $('#bk').hidden;
  $('#camTip').hidden = !show;
- if (show) $('#camT').textContent = '写真に撮った場所を残しておきましょう。今後予定している「昔の写真で実食認証」で使えます。' + k;
+ if (show) $('#camT').textContent = (PHO ? '写真に撮った場所を残しておくと、あとから昔の写真を記録に入れるとき、店名が自動で入ります。' : '写真に撮った場所を残しておきましょう。今後予定している「昔の写真で実食認証」で使えます。') + k;
 }
 $('#camOk').onclick = async () => { await saveMeta({camOk: true}); render(); };
 $('#bkX').onclick = async () => { await saveMeta({bkSnooze: {t: Date.now(), n: bkState().nw}}); render(); toast('7日たつか、あと5杯記録したら、またお知らせします'); };
 $('#imp').onclick = () => { $('#impF').value = ''; $('#impF').click(); };
 const cleanShop = s => s && typeof s.id === 'string' && s.name ? {id: str(s.id, 40), name: str(s.name, 60), lat: inJp(s.lat, s.lng) ? s.lat : null, lng: inJp(s.lat, s.lng) ? s.lng : null, pref: PREF.includes(s.pref) ? s.pref : '', area: str(s.area, 30), muni: /^\d{5}$|^-$/.test(s.muni || '') ? s.muni : '', osm: okOsm(s.osm), ts: num(s.ts) ? s.ts : Date.now(), ...(s.va && inJp(s.va.lat, s.va.lng) && ['osm', 'ev'].includes(s.va.k) ? {va: {lat: s.va.lat, lng: s.va.lng, k: s.va.k}} : {})} : null;
-const cleanBowl = b => b && typeof b.id === 'string' && typeof b.sid === 'string' ? {id: str(b.id, 40), sid: str(b.sid, 40), dish: str(b.dish, 60), style: SC[b.style] ? b.style : 'その他', score: Math.max(0, Math.min(100, +b.score || 0)) | 0, parts: Array.isArray(b.parts) ? b.parts.slice(0, 6).filter(p => p && p.k).map(p => ({k: str(p.k, 40), n: str(p.n, 12), w: [1,2,3].includes(+p.w) ? +p.w : 1, v: Math.round(Math.max(.5, Math.min(5, +p.v || 1)) * 2) / 2})) : [], memo: str(b.memo, 200), date: /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : today(), img: okImg(b.img) ? b.img : '', ts: num(b.ts) ? b.ts : Date.now(), v: b.v ? 1 : 0, vd: num(b.vd) ? b.vd : null, pend: b.pend ? 1 : 0, pr: [1,2,3,4].includes(+b.pr) ? +b.pr : 0, wt: [1,2,3,4,5].includes(+b.wt) ? +b.wt : 0, ...(b.ev && inJp(b.ev.lat, b.ev.lng) && /^\d{4}-\d\d-\d\d$/.test(b.ev.d || '') ? {ev: {lat: b.ev.lat, lng: b.ev.lng, acc: Math.max(0, Math.min(5000, +b.ev.acc || 0)), d: b.ev.d}} : {})} : null;
+const cleanBowl = b => b && typeof b.id === 'string' && typeof b.sid === 'string' ? {id: str(b.id, 40), sid: str(b.sid, 40), dish: str(b.dish, 60), style: SC[b.style] ? b.style : 'その他', score: Math.max(0, Math.min(100, +b.score || 0)) | 0, parts: Array.isArray(b.parts) ? b.parts.slice(0, 6).filter(p => p && p.k).map(p => ({k: str(p.k, 40), n: str(p.n, 12), w: [1,2,3].includes(+p.w) ? +p.w : 1, v: Math.round(Math.max(.5, Math.min(5, +p.v || 1)) * 2) / 2})) : [], memo: str(b.memo, 200), date: /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : today(), img: okImg(b.img) ? b.img : '', ts: num(b.ts) ? b.ts : Date.now(), v: b.v ? 1 : 0, vd: num(b.vd) ? b.vd : null, pend: b.pend ? 1 : 0, pr: [1,2,3,4].includes(+b.pr) ? +b.pr : 0, wt: [1,2,3,4,5].includes(+b.wt) ? +b.wt : 0, ...(b.old ? {old: 1} : {}), ...(b.ev && inJp(b.ev.lat, b.ev.lng) && /^\d{4}-\d\d-\d\d$/.test(b.ev.d || '') ? {ev: {lat: b.ev.lat, lng: b.ev.lng, acc: Math.max(0, Math.min(5000, +b.ev.acc || 0)), d: b.ev.d}} : {})} : null;
 const cleanWant = w => w && typeof w.n === 'string' && w.n.trim() ? {id: typeof w.id === 'string' ? str(w.id, 40) : nid(), n: str(w.n, 60), lat: inJp(w.lat, w.lng) ? w.lat : null, lng: inJp(w.lat, w.lng) ? w.lng : null, osm: okOsm(w.osm), pref: PREF.includes(w.pref) ? w.pref : '', area: str(w.area, 30), muni: /^\d{5}$|^-$/.test(w.muni || '') ? w.muni : '', at: num(w.at) ? w.at : Date.now()} : null;
 $('#impF').onchange = async () => {
  const f = $('#impF').files[0]; if (!f) return;

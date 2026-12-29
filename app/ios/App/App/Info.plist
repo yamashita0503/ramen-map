@@ -36,7 +36,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>ランキングや制覇マップの画像を、写真に保存するために使います。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>選んだラーメンの写真を、記録に残すために使います。</string>
+	<string>昔のラーメン写真を探して、記録に残すために使います。写真を調べるのは、このiPhoneの中だけです。</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UILaunchStoryboardName</key>

@@ -866,12 +866,12 @@ function odUI() {
  if (s === 'no') odEl(`<p>設定アプリで「麺歴」の「写真」を「フルアクセス」にしてください。もどったら、もう一度「ラーメンの写真を探す」を押してください。</p><button type="button" class="btn pri" data-a="set">設定を開く</button><button type="button" class="btn" data-a="one">写真を1枚だけ選んで記録する</button>`);
  if (s === 'scan') { if (!$('#odN')) odEl('<p id="odN" class="odn"></p><div class="pb"><i id="odP"></i></div><p id="odC" class="mut"></p><div id="odT" class="odt"></div>'); odScan(); f.innerHTML = '<span class="sp"></span><button type="button" class="btn" data-a="stop">ここまでで見る</button>'; }
  if (s === 'match') { odEl('<p class="mut">撮った場所の近くのラーメン店を調べています…</p>'); f.innerHTML = ''; }
- if (s === 'none') { odEl(`<p>${od.done.toLocaleString()}枚を調べましたが、${Object.keys(phSeen()).length ? '新しい' : ''}ラーメンらしい写真は見つかりませんでした。</p>${odLim()}`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn pri" data-a="x">閉じる</button>'; }
+ if (s === 'none') { odEl(`<p>${od.unread && od.unread >= od.done ? '写真を読めませんでした。' : `${(od.done - od.unread).toLocaleString()}枚を調べましたが、${Object.keys(phSeen()).length ? '新しい' : ''}ラーメンらしい写真は見つかりませんでした。`}</p>${odLim()}`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn pri" data-a="x">閉じる</button>'; }
  if (s === 'list') odList();
  if (s === 'put') { odEl(`<p id="odN" class="odn"></p><div class="pb"><i id="odP"></i></div>`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn" data-a="halt">ここでやめる</button>'; }
  if (s === 'done') { const n = od.made.b.length; odEl(`<p class="odn"><b>${n}</b>杯</p><p>${od.made.n}軒のラーメンが、地図に入りました。${od.miss ? `写真を読めなかった${od.miss}杯は、写真なしで入れました。` : ''}</p>${od.nw.length ? `<p><b>${od.nw.map(esc).join('<br>')}</b></p>` : ''}<p class="mut">点数はまだ付いていません。上に出る「採点する」や、お店のカードから、いつでも付けられます。</p><button type="button" class="lk" data-a="undo">今の${n}杯を取り消す</button>`); f.innerHTML = '<span class="sp"></span><button type="button" class="btn pri" data-a="map">地図で見る</button>'; }
 }
-const odLim = () => od.state === 'limited' ? '<p class="mut">いまは、選んだ写真だけを調べています。<button type="button" class="lk" data-a="more">見せる写真を増やす</button></p>' : od.unread ? `<p class="mut">iCloudにだけあって読めなかった写真が${od.unread.toLocaleString()}枚あります。Wi-Fiにつないで写真アプリを開いてから、もう一度ためすと読めることがあります。</p>` : '';
+const odLim = () => od.state === 'limited' ? '<p class="mut">いまは、選んだ写真だけを調べています。<button type="button" class="lk" data-a="more">見せる写真を増やす</button></p>' : od.unread ? `<p class="mut">読めなかった写真が${od.unread.toLocaleString()}枚あります。iCloudにだけある写真は、Wi-Fiにつないで写真アプリを開いてから、もう一度ためすと読めることがあります。</p>` : '';
 function odScan() {
  const n = od.hit.size; $('#odN').innerHTML = `<b>${n.toLocaleString()}</b>枚のラーメン`; $('#odP').style.width = (od.total ? od.done / od.total * 100 : 0).toFixed(1) + '%';
  $('#odC').textContent = od.total ? `${od.total.toLocaleString()}枚のうち${od.done.toLocaleString()}枚を調べました${od.early ? `（${od.early}まで）` : ''}。画面は開いたままにしてください。` : '写真を数えています…';
@@ -889,7 +889,7 @@ const odRow = (g, i) => {
 const OSEC = [['ok', 'お店が分かりました', '違うものがあれば、店名を押して直せます'], ['pick', 'お店を選んでください', '近くに何軒かあるので、店名を押して選んでください'], ['none', 'お店が分からない写真', '撮った場所が残っていないか、近くにラーメン店がありません。店名を入れると記録できます'], ['low', 'ラーメンではないかもしれない写真', '']];
 function odList() {
  const has = k => od.G.some(g => g.sec === k && !g.no), n = od.G.filter(g => !g.no && g.sec !== 'low').length;
- odEl(`<p class="mut">${od.done.toLocaleString()}枚を調べて、${n.toLocaleString()}杯見つかりました。</p>${odLim()}` + OSEC.filter(([k]) => has(k)).map(([k, t, d]) => { const L = od.G.map((g, i) => [g, i]).filter(([g]) => g.sec === k && !g.no); return `<details class="ods" data-s="${k}"${k === 'ok' || k === 'pick' || !has('ok') && !has('pick') ? ' open' : ''}><summary>${t}<span>${L.length}杯</span></summary>${d ? `<p class="mut">${d}</p>` : ''}<ul>${L.map(([g, i]) => odRow(g, i)).join('')}</ul></details>`; }).join(''));
+ odEl(`<p class="mut">${(od.done - (od.unread || 0)).toLocaleString()}枚を調べて、${n.toLocaleString()}杯見つかりました。</p>${odLim()}` + OSEC.filter(([k]) => has(k)).map(([k, t, d]) => { const L = od.G.map((g, i) => [g, i]).filter(([g]) => g.sec === k && !g.no); return `<details class="ods" data-s="${k}"${k === 'ok' || k === 'pick' || !has('ok') && !has('pick') ? ' open' : ''}><summary>${t}<span>${L.length}杯</span></summary>${d ? `<p class="mut">${d}</p>` : ''}<ul>${L.map(([g, i]) => odRow(g, i)).join('')}</ul></details>`; }).join(''));
  thWatch($('#odB')); odFoot();
 }
 function odFoot() { const n = od.G.filter(g => g.sel && !g.no).length; $('#odF').innerHTML = `<button type="button" class="btn" data-a="x">やめる</button><span class="sp"></span><button type="button" class="btn pri" data-a="put"${n ? '' : ' disabled'}>${n ? `${n}杯を記録に入れる` : '入れる写真を選んでください'}</button>`; }
@@ -939,7 +939,7 @@ async function odUndo() {
  for (const id of m.s) if (![...S.bowls.values()].some(b => b.sid === id)) { S.shops.delete(id); await store.del('shops', id); mark('shops', id, -Date.now()); }
  m.ph.forEach(id => delete ph[id]); await saveMeta({ph}); render(); dOld.close(); toast(`${m.b.length}杯を取り消しました`);
 }
-async function odOpen() { const a = await PHO.access({}).catch(() => ({state: 'no'})); od = {step: 'intro', ask: a.state === 'ask', state: a.state, done: 0, G: []}; odUI(); if (!dOld.open) dOld.showModal(); dOld.scrollTop = 0; }
+async function odOpen() { const a = await PHO.access({}).catch(() => ({state: 'no'})); od = {step: 'intro', ask: a.state === 'ask', state: a.state, done: 0, unread: 0, G: []}; odUI(); if (!dOld.open) dOld.showModal(); dOld.scrollTop = 0; }
 if (PHO) {
  dOld.addEventListener('close', () => { if (od && od.step === 'scan') PHO.stop().catch(() => {}); if (od) od.halt = true; od = null; });
  $('#odX').onclick = () => dOld.close();

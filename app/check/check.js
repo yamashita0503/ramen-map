@@ -44,9 +44,9 @@ async function run() {
   gzip: !!window.CompressionStream, lightDark: CSS.supports('color', 'light-dark(#fff,#000)'), leaflet: window.L && L.version, w: innerWidth, h: innerHeight, over: document.documentElement.scrollWidth - innerWidth});
  await wait(9000);
  if (round === 2) { await shot('reopen'); say('DONE', '2'); return; }
- if (round === 3) { await photo(); await shot('geo-explain'); document.querySelector('#dGeo [value=ok]').click(); await wait(5000); await shot('geo-prompt'); say('DONE', '3'); return; }
- if (round === 5) { document.querySelector('#oldGo').click(); await wait(3000); await shot('old-intro'); document.querySelector('#dOld [data-a=go]').click(); await wait(8000); await shot('old-ask'); say('DONE', '5'); return; }
- if (round === 4) { await old(); say('DONE', '4'); return; }
+ if (round === 5) { await photo(); await shot('geo-explain'); document.querySelector('#dGeo [value=ok]').click(); await wait(5000); await shot('geo-prompt'); say('DONE', '5'); return; }
+ if (round === 4) { document.querySelector('#oldGo').click(); await wait(3000); await shot('old-intro'); document.querySelector('#dOld [data-a=go]').click(); await wait(8000); await shot('old-ask'); say('DONE', '4'); return; }
+ if (round === 3) { await old(); say('DONE', '3'); return; }
  say('FONT', {zen: document.fonts.check('16px "Zen Kaku Gothic New"'), dela: document.fonts.check('16px "Dela Gothic One"')});
  say('MAP', {tiles: document.querySelectorAll('#map .leaflet-tile-loaded').length, acct: !document.querySelector('#acct').hidden, iab: !document.querySelector('#iab').hidden});
  await shot('map');

@@ -97,7 +97,7 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func run(_ job: Job) -> [String: Any] {
         let list = Self.photos(), total = list.count, step = 24, lock = NSLock()
-        var memo = Memo.load(), done = 0, unread = 0
+        var memo = Memo.load(), done = 0, unread = 0, why: [String: Int] = [:]
         while done < total && !job.stop {
             let range = done..<min(done + step, total)
             let part = list.objects(at: IndexSet(integersIn: range))
@@ -110,7 +110,10 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                     lock.unlock()
                     var score = old
                     if !known {
-                        guard let s = Self.score(a) else { lock.lock(); unread += 1; lock.unlock(); return }
+                        var err = ""
+                        let got = Self.score(a, &err)
+                        if !err.isEmpty { lock.lock(); why[err, default: 0] += 1; lock.unlock() }
+                        guard let s = got else { lock.lock(); unread += 1; lock.unlock(); return }
                         score = s >= Memo.low ? s : nil
                         lock.lock(); memo.seen.insert(key); memo.hit[a.localIdentifier] = score; lock.unlock()
                     }
@@ -122,7 +125,7 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             if done % (step * 80) == 0 { memo.save() }
         }
         memo.save()
-        return ["done": done, "total": total, "unread": unread, "stopped": job.stop]
+        return ["done": done, "total": total, "unread": unread, "stopped": job.stop, "why": why]
     }
 
     private static func item(_ a: PHAsset, _ s: Float) -> [String: Any] {
@@ -136,13 +139,19 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// ラーメンらしさ（0〜1）。写真を読めなかったときは nil（iCloudにだけある写真など。次に調べるとき、もう一度ためす）
-    private static func score(_ a: PHAsset) -> Float? {
-        guard let im = load(a, 360, fast: true), let cg = im.cgImage else { return nil }
+    private static func score(_ a: PHAsset, _ err: inout String) -> Float? {
+        guard let im = load(a, 360, .quick) ?? load(a, 360, .local) else { err = "写真を読めない"; return nil }
+        guard let cg = im.cgImage else { err = "写真の形が違う"; return nil }
         let r = VNClassifyImageRequest()
         #if targetEnvironment(simulator)
         r.usesCPUOnly = true
         #endif
-        do { try VNImageRequestHandler(cgImage: cg, orientation: CGImagePropertyOrientation(im.imageOrientation), options: [:]).perform([r]) } catch { return nil }
+        do { try VNImageRequestHandler(cgImage: cg, orientation: CGImagePropertyOrientation(im.imageOrientation), options: [:]).perform([r]) } catch {
+            err = "判定できない：\(error.localizedDescription)"
+            #if !targetEnvironment(simulator)
+            return nil
+            #endif
+        }
         #if targetEnvironment(simulator)
         // 仮のiPhoneの画像判定は、どの写真にも同じ答えを返す。Macで出した点を、撮った時刻の秒（点×50）で受け取る（app/check/photos.py）
         return Float(Calendar.current.component(.second, from: a.creationDate ?? Date())) / 50
@@ -169,19 +178,21 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - 写真を読む
 
-    /// 裏で呼ぶこと。fast は、iPhoneの中にある小さな写真をすぐ返す（iCloudは見ない）
-    private static func load(_ a: PHAsset, _ px: CGFloat, fast: Bool) -> UIImage? {
+    /// quick：iPhoneの中にある小さな写真をすぐ返す　local：iPhoneの中にあるもとの写真から作る　cloud：なければiCloudから取り寄せる
+    private enum How { case quick, local, cloud }
+    /// 裏で呼ぶこと
+    private static func load(_ a: PHAsset, _ px: CGFloat, _ how: How) -> UIImage? {
         let o = PHImageRequestOptions()
-        o.deliveryMode = fast ? .fastFormat : .highQualityFormat
+        o.deliveryMode = how == .quick ? .fastFormat : .highQualityFormat
         o.resizeMode = .fast
-        o.isNetworkAccessAllowed = !fast
+        o.isNetworkAccessAllowed = how == .cloud
         let wait = DispatchSemaphore(value: 0)
         var out: UIImage?
         let id = PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: px, height: px), contentMode: .aspectFill, options: o) { im, _ in
             out = im
             wait.signal()
         }
-        if wait.wait(timeout: .now() + (fast ? 10 : 25)) == .timedOut { PHImageManager.default().cancelImageRequest(id); return nil }
+        if wait.wait(timeout: .now() + (how == .cloud ? 25 : 10)) == .timedOut { PHImageManager.default().cancelImageRequest(id); return nil }
         return out
     }
 
@@ -190,7 +201,7 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         let px = CGFloat(min(max(call.getInt("size") ?? 320, 60), 800)), fast = call.getBool("fast") ?? false
         DispatchQueue.global(qos: .userInitiated).async {
             guard let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
-                  let im = Self.load(a, px, fast: fast) ?? Self.load(a, px, fast: !fast), im.size.width > 0, im.size.height > 0 else { call.reject("写真を読めませんでした"); return }
+                  let im = (fast ? Self.load(a, px, .quick) : nil) ?? Self.load(a, px, .local) ?? Self.load(a, px, .cloud), im.size.width > 0, im.size.height > 0 else { call.reject("写真を読めませんでした"); return }
             let k = max(px / im.size.width, px / im.size.height), w = im.size.width * k, h = im.size.height * k
             let f = UIGraphicsImageRendererFormat()
             f.scale = 1

@@ -30,6 +30,7 @@ async function old() {
  $('#oldGo').click(); await wait(1500);
  await tryIt('OLD scan', async () => { $('#dOld [data-a=go]').click(); return until(() => /見つかった|調べました/.test(oldT()), 240000); }, 250000);
  say('OLD list', oldL()); say('OLD text', $('#odB').innerText.slice(0, 200)); await wait(3000); say('OLD thumbs', [document.querySelectorAll('.odr img[src]').length, document.querySelectorAll('.odr img').length]); await shot('old-list');
+ if (!/見つかった/.test(oldT())) return;
  await tryIt('OLD pick', async () => { const r = $('.ods[data-s=pick] .odr'); r.querySelector('[data-e]').click(); await wait(800); const o = $('.ods[data-s=pick] .odo'), n = [...o.querySelectorAll('.chip')].map(b => b.innerText.replace(/\n/g, ' ')); o.querySelector('.chip').click(); return {n, foot: $('#odF').innerText, toast: $('#toast').innerText}; });
  await tryIt('OLD put', async () => { $('#dOld [data-a=put]').click(); return until(() => /入れました/.test(oldT()), 90000); }, 95000);
  say('OLD done', $('#odB').innerText); await shot('old-done'); $('#dOld [data-a=map]').click(); await wait(6000); say('OLD map', {pend: $('#pend').innerText, cnt: $('#cnt').innerText}); await shot('old-map');

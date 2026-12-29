@@ -1,7 +1,7 @@
 """仮のiPhoneの写真アプリに入れる、昔のラーメン写真を作る（動作確認用。お店に出すアプリには入れない）。
-使い方：python3 check/photos.py <出す先>
+使い方：python3 check/photos.py <出す先> [点を出すプログラム（check/score.swift）]
 写真はウィキメディア・コモンズの、自由に使えるもの（CC0・パブリックドメイン）だけ。撮った場所と日時は、shops/ のお店に合わせて書き込む"""
-import json, math, os, struct, sys, time, urllib.parse, urllib.request
+import json, math, os, struct, subprocess, sys, time, urllib.parse, urllib.request
 OUT = sys.argv[1]; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shops'); H = {'User-Agent': 'ramen-map-check/1.0'}
 os.makedirs(OUT, exist_ok=True); STEP = json.load(open(os.path.join(ROOT, 'index.json'), encoding='utf-8'))['step']
 
@@ -52,6 +52,10 @@ W = [('Dosanko Akaneri.jpg', near(A[0], 12), '2025:11:20 12:30:00'), ('Miso rame
      ('Agokatsu Burger.jpg', near(A[6], 10), '2024:01:05 12:00:00'), ('First-kitchen - Bacon egg hamburger.JPG', None, '2024:01:06 12:00:00'), ('Shibuya Crossing Kis-My-Ft2 album billboard 2024.jpg', (35.6595, 139.7005), '2024:07:01 12:00:00')]   # ラーメンではない
 q = urllib.parse.urlencode({'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'iiprop': 'url', 'iiurlwidth': 960, 'titles': '|'.join('File:' + n for n, _, _ in W)})
 U = {p['title'][5:]: p['imageinfo'][0].get('thumburl') or p['imageinfo'][0]['url'] for p in json.loads(get('https://commons.wikimedia.org/w/api.php?' + q))['query']['pages'].values() if p.get('imageinfo')}
-for i, (n, at, when) in enumerate(W):
-    open(os.path.join(OUT, f'{i:02d}.jpg'), 'wb').write(stamp(get(U[n]), at, when))
+P = [os.path.join(OUT, f'{i:02d}.jpg') for i in range(len(W))]
+for p, (n, _, _) in zip(P, W): open(p, 'wb').write(get(U[n]))
+S = dict(l.split() for l in subprocess.run([sys.argv[2], OUT], capture_output=True, text=True, check=True).stdout.splitlines()) if len(sys.argv) > 2 else {}
+for i, (p, (n, at, when)) in enumerate(zip(P, W)):
+    s = float(S.get(f'{i:02d}.jpg', 0)); b = open(p, 'rb').read(); print(f'{s:.2f}', n)
+    open(p, 'wb').write(stamp(b, at, when[:-2] + f'{round(s * 50):02d}'))   # 点は、撮った時刻の秒で仮のiPhoneに渡す
 print(len(W), '枚。お店：', A[0][0], '/', A[3][0], '/', KY[0], '/', SP[0], '/ 集まっている場所：', C[0])

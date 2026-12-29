@@ -241,7 +241,7 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .ods summary::-webkit-details-marker{display:none}
 .ods summary::before{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin:0 4px 0 2px;flex:none}
 .ods[open] summary::before{transform:rotate(45deg)}
-.ods summary span{color:var(--red);margin-left:auto}
+.ods summary span{color:light-dark(#b3141a,#ff7a70);margin-left:auto}
 .ods ul{list-style:none;margin:4px 0 0;padding:0}
 .odr{border-top:1px solid var(--line)}
 .odm{display:grid;grid-template-columns:28px 60px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0}
@@ -249,7 +249,7 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .odm .th{background:var(--sea)}
 .odm .tx{display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;padding:6px 0;min-height:52px;justify-content:center;text-align:start;overflow-wrap:anywhere}
 .odm small{color:var(--mut);font-size:13px}.odm small.odw{color:light-dark(#b3141a,#ff7a70);font-weight:700}
-.odm b.odq{color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.odm b.odq{color:light-dark(#b3141a,#ff7a70);text-decoration:underline;text-underline-offset:3px}
 .odo{padding:0 0 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .odo .chip{flex:0 1 auto;max-width:100%;border-radius:14px;text-align:start}
 .odi{display:flex;gap:6px;width:100%}.odi input{flex:1}.odi .btn{flex:none}

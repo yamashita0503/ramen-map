@@ -5,7 +5,7 @@
 - 手元にMacはいりません。`iphone-app` の枝に送ると、GitHubのMacが組み立てて、仮のiPhoneで動かします（`.github/workflows/iphone.yml`）。画面の写真と結果は、実行の「Artifacts」の `screens` に残ります。
 - `tools/www.mjs`：ウェブ版のファイルを `www` にそろえます。地図の部品はアプリの中に入れます。
 - `ios/App/App/RamenPhotos.swift`：昔のラーメン写真を探す部品です（下の説明）。
-- `check/photos.py`：仮のiPhoneに入れる写真を作ります（動作確認用）。
+- `check/photos.py`・`check/score.swift`：仮のiPhoneに入れる写真を作り、ラーメンらしさの点をMacで出します（動作確認用）。仮のiPhoneの画像判定は、どの写真にも同じ答えを返して使えないためです。本物のiPhoneでの判定は、実機で確かめる必要があります。
 - `check/check.js`：動作確認用です。`CHECK=1` のときだけ入り、お店に出すアプリには入りません。
 - `ios/App`：iPhone側のプログラムです。名前、許可をたずねる文、アイコンはここにあります。
 

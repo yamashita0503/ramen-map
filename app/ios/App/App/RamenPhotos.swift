@@ -143,7 +143,12 @@ public class RamenPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         r.usesCPUOnly = true
         #endif
         do { try VNImageRequestHandler(cgImage: cg, orientation: CGImagePropertyOrientation(im.imageOrientation), options: [:]).perform([r]) } catch { return nil }
+        #if targetEnvironment(simulator)
+        // 仮のiPhoneの画像判定は、どの写真にも同じ答えを返す。Macで出した点を、撮った時刻の秒（点×50）で受け取る（app/check/photos.py）
+        return Float(Calendar.current.component(.second, from: a.creationDate ?? Date())) / 50
+        #else
         return Self.ramen(r.results ?? [])
+        #endif
     }
 
     /// iPhoneの画像判定の言葉から決める。段階は3つ

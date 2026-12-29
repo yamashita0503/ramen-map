@@ -911,7 +911,7 @@ async function odGo() {
  });
  let r = {}; try { r = await PHO.scan(); } catch (e) { toast('写真を調べられませんでした。もう一度ためしてください。'); } finally { h.remove(); }
  if (od !== me) return; od.done = r.done ?? od.done; od.unread = r.unread || 0; od.step = 'match'; odUI();
- await odMatch(); if (od !== me) return; od.step = od.G.length ? 'list' : 'none'; odUI(); $('#odB').scrollTop = 0;
+ await odMatch(); if (od !== me) return; od.step = od.G.length ? 'list' : 'none'; odUI(); dOld.scrollTop = 0;
 }
 /* 保存先のお店：地図のデータの番号が同じか、同じ名前で300m以内。なければ作る */
 function oldShop(g) {
@@ -939,7 +939,7 @@ async function odUndo() {
  for (const id of m.s) if (![...S.bowls.values()].some(b => b.sid === id)) { S.shops.delete(id); await store.del('shops', id); mark('shops', id, -Date.now()); }
  m.ph.forEach(id => delete ph[id]); await saveMeta({ph}); render(); dOld.close(); toast(`${m.b.length}杯を取り消しました`);
 }
-async function odOpen() { const a = await PHO.access({}).catch(() => ({state: 'no'})); od = {step: 'intro', ask: a.state === 'ask', state: a.state, done: 0, G: []}; odUI(); if (!dOld.open) dOld.showModal(); $('#odB').scrollTop = 0; }
+async function odOpen() { const a = await PHO.access({}).catch(() => ({state: 'no'})); od = {step: 'intro', ask: a.state === 'ask', state: a.state, done: 0, G: []}; odUI(); if (!dOld.open) dOld.showModal(); dOld.scrollTop = 0; }
 if (PHO) {
  dOld.addEventListener('close', () => { if (od && od.step === 'scan') PHO.stop().catch(() => {}); if (od) od.halt = true; od = null; });
  $('#odX').onclick = () => dOld.close();

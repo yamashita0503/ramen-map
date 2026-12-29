@@ -231,9 +231,11 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .taste{margin:0 0 12px;font-size:14px;color:var(--mut)}
 .taste.on{color:var(--ink);font-weight:700}
 /* 昔のラーメン写真を記録に入れる（iPhoneアプリだけ） */
-#dOld[open]{display:flex}#odH{flex:1;min-width:0;outline:0}#odX{flex:none}
-.odw0{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px;max-height:inherit}
-#odB{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+#odH{min-width:0;outline:0}#odX{flex:none}
+/* 見出しと下のボタンは、画面の中で動かないようにする（中だけをスクロールさせる作りは、iPhoneでつぶれる） */
+.odw0{padding:0 16px}.odw0 .dh{position:sticky;top:0;z-index:2;background:var(--card);padding:16px 0 10px}
+#odF{position:sticky;bottom:0;z-index:2;background:var(--card);padding:10px 0 16px}
+#odB{display:flex;flex-direction:column;gap:12px;padding-bottom:16px}
 #odB p{margin:0}#odB>.btn{flex:none}
 .odn{font-weight:700}.odn b{font:400 44px/1 "Dela Gothic One",sans-serif;color:var(--red);margin-right:4px}
 .odt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.odt .th{width:100%;height:auto;aspect-ratio:1;background:var(--sea)}
@@ -254,4 +256,4 @@ dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
 .odo .chip{flex:0 1 auto;max-width:100%;border-radius:14px;text-align:start}
 .odi{display:flex;gap:6px;width:100%}.odi input{flex:1}.odi .btn{flex:none}
 .odo .lk,#odB>.lk{min-height:40px;font-size:14px;padding:0;align-self:flex-start}
-#odF:empty{display:none}
+#odF[hidden],#odF:empty{display:none}

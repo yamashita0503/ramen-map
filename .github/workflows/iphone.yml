@@ -102,10 +102,13 @@ jobs:
           }
           round 1; round 2                                      # 1：ひととおり　2：閉じて開き直す
           xcrun simctl privacy "$U" reset location "$ID"; round 3 # 3：場所の許可を初めて聞かれるとき
-          xcrun simctl privacy "$U" reset photos "$ID"; round 4   # 4：写真の許可を初めて聞かれるとき
-          xcrun simctl privacy "$U" grant photos "$ID"; round 5   # 5：昔の写真を探して、記録に入れる
+          xcrun simctl privacy "$U" grant location "$ID"; xcrun simctl privacy "$U" grant photos "$ID"
+          T="$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/TCC/TCC.db"; Q="select service,auth_value,auth_reason,auth_version from access where client='$ID'"; sqlite3 "$T" "$Q" || true
+          sqlite3 "$T" "update access set auth_value=2,auth_version=2 where service='kTCCServicePhotos' and client='$ID'" || true; sqlite3 "$T" "$Q" || true   # simctl の許可だけだと、iOS 14からの「フルアクセス」にならない
+          round 4                                                 # 4：昔の写真を探して、記録に入れる
+          xcrun simctl privacy "$U" reset photos "$ID"; round 5   # 5：写真の許可を初めて聞かれるとき
           echo '--- 結果'; grep -h 'CHK' out/log*.txt | sed -E 's/^.*CHK/CHK/'
-          grep -q 'CHK DONE 1' out/log1.txt && grep -q 'CHK OPENED 2' out/log2.txt && grep -q 'CHK DONE 5' out/log5.txt
+          grep -q 'CHK DONE 1' out/log1.txt && grep -q 'CHK OPENED 2' out/log2.txt && grep -q 'CHK DONE 4' out/log4.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

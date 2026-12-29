@@ -296,3 +296,40 @@ as $$
 $$;
 revoke execute on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
+
+
+-- ========== 閉店したお店のお知らせ（shop_reports_v1） ==========
+-- 記録の画面の「閉店したお店を知らせる」で、ログイン中の人が送る。お店の一覧（shops/）を作り直すときに使う。
+-- 送った内容は、送った本人もほかの人も読めない（運営だけが見る）。アカウントを消すと一緒に消える
+create table if not exists public.shop_reports (
+  user_id    uuid        not null references auth.users (id) on delete cascade,
+  shop_id    text        not null check (shop_id ~ '^((node|way|relation)/[0-9]{1,15}|ov/[0-9a-f]{12})$'),
+  name       text        not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now(),
+  primary key (user_id, shop_id)
+);
+alter table public.shop_reports enable row level security;
+revoke all on public.shop_reports from anon, authenticated;
+
+create or replace function public.report_shop(p_id text, p_name text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not signed in';
+  end if;
+  if (select count(*) from public.shop_reports where user_id = uid) >= 300 then
+    raise exception 'too many reports';
+  end if;
+  insert into public.shop_reports (user_id, shop_id, name)
+  values (uid, p_id, left(btrim(p_name), 60))
+  on conflict (user_id, shop_id) do nothing;
+end
+$$;
+revoke execute on function public.report_shop(text, text) from public, anon;
+grant execute on function public.report_shop(text, text) to authenticated;

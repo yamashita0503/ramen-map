@@ -601,7 +601,7 @@ function candUI() {
  const fb = (core(raw) || q).length >= 2 && !(F && F.q === q) && !(lk && nm(lk.name) === q) ?`<button type="button" class="lk fnd" data-find>「${esc(raw)}」を店名で探す（まわり5km）</button>` : '';
  el.innerHTML = (list.length ? `<span class="cl">${lab}</span>` + list.map((x, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${!rep && (x === lk || q === nm(x.name))}">${rep ? '<b class="rx" aria-hidden="true">×</b>' : ''}${esc(x.name)}<small>${x.want ? '行きたい · ' : x.mine ? '記録済み · ' : ''}${x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km'}</small></button>`).join('') : '')
   + (more > 0 ? `<button type="button" class="chip mo" data-more>ほかの${more}軒も見る</button>` : '') + (rep ? '' : fb)
-  + (list.some(x => x.osm && !x.mine) ? `<button type="button" class="lk rpb" data-rep>${rep ? 'やめて、候補に戻る' : '閉店したお店を候補から外す'}</button>` : '')
+  + (list.some(x => x.osm && !x.mine) ? `<button type="button" class="lk rpb" data-rep>${rep ? 'やめて、候補に戻る' : syUser ? '閉店したお店を知らせる' : '閉店したお店を候補から外す'}</button>` : '')
   + (rec.bk && !rep ? `<button type="button" class="lk rpb" data-undo>「${esc(rec.bk.n)}」を候補に戻す</button>` : '');
  /* 候補に出ないお店で手が止まらないように、店名だけで保存できることを伝える */
  const nt = $('#rNm'), show = !rec.id && !lk && !rep; nt.hidden = !show;
@@ -620,17 +620,30 @@ async function findByName() {
 }
 function pickCand(i) { const x = rec && rec.shown && rec.shown[i]; if (!x) return; $('#rShop').value = x.name; $('#rShopErr').hidden = true; rec.cand = x; rec.map = null; autoStyle(); candUI(); locUI(); }
 $('#rCand').onclick = e => { if (e.target.closest('[data-find]')) { findByName(); return; } if (e.target.closest('[data-more]')) { rec.all = true; candUI(); return; } if (e.target.closest('[data-undo]')) { undoDrop(); return; } if (e.target.closest('[data-rep]')) { rec.rep = !rec.rep; candUI(); return; } const b = e.target.closest('[data-i]'); if (b) { if (rec.rep) dropShop(rec.shown[+b.dataset.i]); else pickCand(+b.dataset.i); } };
-/* 閉店したお店を、この端末の候補から外す（どこにも送らない）。記録の画面を閉じるまでは戻せる */
+/* 閉店したお店を、この端末の候補から外す。記録の画面を閉じるまでは戻せる。ログイン中なら、閉じたあとでサーバーにも知らせる（r：送る人のID）。ログインしていなければ、どこにも送らない */
 async function dropShop(x) {
- const tk = rec; if (!x || !x.osm) return;
- if (!await conf(`「${x.name}」を、閉店した（または、ここにない）お店として、この端末の候補から外しますか？`, '外す')) return;
- await saveMeta({gone: [{o: x.osm, n: x.name, at: Date.now()}, ...(Array.isArray(S.meta.gone) ? S.meta.gone : []).filter(g => g.o !== x.osm)].slice(0, 300)});
+ const tk = rec, u = syUser && syUser.id; if (!x || !x.osm) return;
+ if (!await conf(u ? `「${x.name}」を、閉店した（または、ここにない）お店として候補から外し、運営者に知らせますか？店名とお店の番号をあなたのアカウントから送り、お店の一覧を直すのに使います。` : `「${x.name}」を、閉店した（または、ここにない）お店として、この端末の候補から外しますか？`, u ? '外して知らせる' : '外す')) return;
+ await saveMeta({gone: [{o: x.osm, n: x.name, at: Date.now(), ...(u ? {r: u} : {})}, ...(Array.isArray(S.meta.gone) ? S.meta.gone : []).filter(g => g.o !== x.osm)].slice(0, 300)});
  if (rec !== tk) return;
  const out = L => L && L.filter(y => y.osm !== x.osm);
  tk.bk = {o: x.osm, n: x.name, pool: tk.pool, cands: tk.cands, found: tk.found};
  tk.pool = out(tk.pool); tk.cands = tk.pool ? tk.pool.slice(0, 8) : out(tk.cands); if (tk.found) tk.found = {...tk.found, list: out(tk.found.list)};
  if (tk.cand && tk.cand.osm === x.osm) { tk.cand = null; $('#rShop').value = ''; }
- tk.rep = false; st(`「${x.name}」を、この端末の候補から外しました。`); candUI(); locUI();
+ tk.rep = false; st(`「${x.name}」を、この端末の候補から外しました。${u ? 'お知らせは、この画面を閉じたあとに送ります。' : ''}`); candUI(); locUI();
+}
+/* 閉店のお知らせを送る。送れなかったら残しておいて、次に同期したときにもう一度。サーバーが受け取らない内容（上限をこえたなど）は、あきらめて印を外す */
+let goneBusy = false;
+async function sendGone() {
+ if (goneBusy || pickCb || !sb || !syUser) return; goneBusy = true;
+ const all = () => Array.isArray(S.meta.gone) ? S.meta.gone : [];
+ try {
+  for (;;) {
+   const g = all().find(g => g.r && syUser && g.r === syUser.id && !(rec && rec.bk && rec.bk.o === g.o)); if (!g) break;
+   const {error} = await sb.rpc('report_shop', {p_id: g.o, p_name: g.n}); if (error && !/^(P0001|23514)$/.test(error.code || '')) break;
+   await saveMeta({gone: all().map(x => { if (x.o !== g.o) return x; const y = {...x}; delete y.r; return y; })});
+  }
+ } catch (e) {} finally { goneBusy = false; }
 }
 async function undoDrop() {
  const tk = rec, k = tk && tk.bk; if (!k) return;
@@ -729,6 +742,7 @@ $('#rDish').oninput = () => { rec.touched.add('dish'); autoStyle(); };
 $('#rSc').oninput = e => { $('#rScV').textContent = e.target.value; };
 $('#rX').onclick = $('#rNo').onclick = () => { dRec.close(); rec = null; };
 dRec.addEventListener('cancel', () => { rec = null; });
+dRec.addEventListener('close', () => { sendGone(); });
 $('#rPick').onclick = () => { const r = rec, L0 = shopLoc(); dRec.close(); startPick(L0, p => { rec = r; r.map = p; dRec.showModal(); locUI(); }, () => { rec = r; dRec.showModal(); }); };
 $('#fRec').onsubmit = e => { e.preventDefault(); save(); };
 /* 入力欄で改行を押しても保存しない（キーボードを閉じるだけ） */
@@ -1145,7 +1159,7 @@ function sync() {
  syBusy = (async () => {
   try { syErr = ''; syMsg = '同期しています…'; acctUI(); await pull(); await push(); SY.at = Date.now(); }
   catch (e) { if (authErr(e)) { syUser = null; syErr = 'login'; } else syErr = 'net'; }
-  finally { saveSy(); syBusy = null; syMsg = ''; acctUI(); if (syAgain) { syAgain = false; setTimeout(() => { sync(); }, 300); } else getImgs(); }
+  finally { saveSy(); syBusy = null; syMsg = ''; acctUI(); if (syAgain) { syAgain = false; setTimeout(() => { sync(); }, 300); } else { getImgs(); sendGone(); } }
  })();
  return syBusy;
 }

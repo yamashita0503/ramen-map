@@ -76,6 +76,7 @@ select{font-size:16px;border:1.5px solid var(--line);background:var(--card);bord
 .ferr{margin:4px 0 0;font-size:13px;font-weight:700;color:light-dark(#b3141a,#ff7a70)}
 .chips .mo{border-style:dashed;color:var(--mut)}
 .chips .rpb{flex-basis:100%;text-align:left;font-size:13px;min-height:40px;padding:4px 2px;color:var(--mut)}
+.rep .cl{white-space:normal;flex-basis:100%}
 .rep .chip .rx{color:light-dark(#b3141a,#ff7a70)}
 .chips .fnd{flex-basis:100%;text-align:left;font-size:14px;min-height:40px;padding:4px 2px}
 .ch p.rg{color:light-dark(#b3141a,#ff7a70);font-weight:700}

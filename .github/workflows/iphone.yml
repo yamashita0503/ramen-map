@@ -50,7 +50,7 @@ jobs:
         include:
           - {mac: macos-26-intel, ios: 'iOS-26', phone: 'iPhone 17'}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 65
     env:
       CHECK: '1'
       ID: io.github.yamashita0503.menreki
@@ -76,7 +76,11 @@ jobs:
           echo "U=$U" >> "$GITHUB_ENV"
           G="$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/Preferences"; mkdir -p "$G"; G="$G/.GlobalPreferences.plist"; [ -f "$G" ] || plutil -create binary1 "$G"   # 起動する前に日本語にしておく
           plutil -replace AppleLanguages -json '["ja-JP"]' "$G"; plutil -replace AppleLocale -string ja_JP "$G"
-          xcrun simctl boot "$U"; time xcrun simctl bootstatus "$U" -b | tail -n 1
+          for i in 1 2; do   # ふつうは10分ほど。起動の途中で止まることがあるので、待つ時間を決めて、だめならもう一度（2026-12-29に38分止まった）
+            xcrun simctl boot "$U" || true
+            if time perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$U" -b > boot.log 2>&1; then tail -n 1 boot.log; exit 0; fi
+            echo "起動しなかった（$i回目）"; tail -n 3 boot.log; xcrun simctl shutdown "$U" || true; sleep 5
+          done; exit 1
       - name: 開いて、画面を写真に撮る
         timeout-minutes: 25
         run: |

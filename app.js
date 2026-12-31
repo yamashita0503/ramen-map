@@ -1511,6 +1511,19 @@ function nkCheck(s) {
  if (NK_RES.test(s.replace(/ /g, '').toLowerCase())) return 'そのあだ名は使えません。ほかの名前にしてください。';
  return '';
 }
+/* 本名を付けさせない。ログインに使ったアカウントの名前（この端末の中だけで比べる）と同じなら止める。
+   ほかは機械では決められないので、名字と名前に見えるときに一度たずねる */
+const NK_SEI = /^(?:佐藤|鈴木|高橋|田中|伊藤|渡辺|渡邊|渡部|山本|中村|小林|加藤|吉田|山田|佐々木|山口|松本|井上|木村|斎藤|斉藤|齋藤|清水|山崎|阿部|池田|橋本|山下|石川|中島|前田|藤田|小川|後藤|岡田|長谷川|村上|近藤|石井|坂本|遠藤|青木|藤井|西村|福田|太田|三浦|藤原|岡本|松田|中川|中野|原田|小野|田村|竹内|金子|和田|中山|石田|上田|森田|柴田|酒井|工藤|横山|宮崎|宮本|内田|高木|安藤|谷口|大野|丸山|今井|高田|藤本|武田|村田|上野|杉山|増田|平野|大塚|千葉|久保|松井|小島|岩崎|桜井|野口|松尾|野村|木下|菊地|菊池|佐野|大西|杉本|新井|浜田|古川|市川|水野|小松|島田|小山|高野|西田|山内|西川|五十嵐|北村|安田|中田|川口|平田|川崎|飯田|本田|久保田|吉川|沢田|関口|服部|川上|永井|松岡|田口|山中|森本|土屋|矢野|秋山|石原|松下|大橋|荒井|吉村|馬場|小池|浅野|荒木|大久保|野田|田辺|川村|星野|黒田|尾崎|望月|永田|熊谷|内藤|松村|西山|大谷|平井|大島|岩田|片山|本間|早川|横田|岡崎|荒川|大石|鎌田|成田|宮田|小田|石橋|篠原|高山|須藤|萩原|大沢|小沢|小西|栗原|伊東|松原|三宅|福井|大森|奥村|内山|片岡)[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,4}$/u;
+const nkFlat = s => nkNorm(s).toLowerCase().replace(/[\s・.,_\-]/g, '');
+function nkReal(s) {
+ const m = syUser && syUser.user_metadata || {}, k = nkFlat(s);
+ for (const v of [m.full_name, m.name, `${m.family_name || ''} ${m.given_name || ''}`]) {
+  const ps = nkNorm(v).split(/[\s・.,_\-]+/).map(nkFlat).filter(x => [...x].length > 1);
+  if (ps.includes(k) || [ps, [...ps].reverse()].some(a => a.join('').length > 3 && k.includes(a.join('')))) return true;
+ }
+ return false;
+}
+const nkLike = s => /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,5} [\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,5}$/u.test(s) || NK_SEI.test(s);
 const pfMsg = e => { const m = e && e.message || ''; return /nick_len/.test(m) ? 'あだ名は2〜12文字にしてください。' : /nick_chars/.test(m) ? '使えない文字が入っています。' : /nick_reserved/.test(m) ? 'そのあだ名は使えません。ほかの名前にしてください。' : authErr(e) ? 'ログインが切れています。もう一度ログインしてください。' : '保存できませんでした。通信を確かめて、もう一度ためしてください。'; };
 
 /* サーバーからプロフィールを受け取る。写真が変わっていたら受け取り直す */
@@ -1530,7 +1543,7 @@ function sqJpeg(src, px) {
  return new Promise((ok, ng) => { const im = new Image(); im.onload = () => { const s = Math.min(im.width, im.height), cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, px, px); cv.toBlob(b => b ? ok(b) : ng(new Error('jpeg')), 'image/jpeg', .85); }; im.onerror = () => ng(new Error('img')); im.src = src; });
 }
 
-let pfD = null;
+let pfD = null, nkOk = '';
 function openPf() {
  if (!syUser || !SY) return;
  const p = prof() || {}, D = agg(S);
@@ -1568,7 +1581,8 @@ $('#pfPhs').onclick = e => { const b = e.target.closest('.pfPh'); if (!b) return
 $('#pfX').onclick = $('#pfCancel').onclick = () => $('#dPf').close();
 $('#fPf').onsubmit = async ev => {
  ev.preventDefault();
- const s = nkNorm($('#pfIn').value), e = nkCheck(s); if (e) { pfErr(e); $('#pfIn').focus(); return; }
+ const s = nkNorm($('#pfIn').value), e = nkCheck(s) || (nkReal(s) ? '本名は使えません。ログインに使ったアカウントの名前とは別の、あだ名にしてください。' : ''); if (e) { pfErr(e); $('#pfIn').focus(); return; }
+ if (nkLike(s) && s !== nkOk) { if (!await conf(`「${s}」は、名字と名前のように見えます。本名は使えません。本名でなければ、このまま使えます。`, 'このまま使う')) { $('#pfIn').focus(); return; } nkOk = s; }
  const btn = $('#pfOk'), old = prof() && prof().av, t = pfD.ts.find(x => x.k === pfD.tk);
  let up = null, av = pfD.av, url = pfD.img;
  btn.disabled = true;
